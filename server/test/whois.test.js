@@ -2,21 +2,42 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { fechaDesde, parsearWhois } from '../src/whoisAr.js'
 
-// Respuesta con el formato que usa hoy whois.nic.ar. Sanitizada: el CUIT del
-// titular esta reemplazado. Si algun dia NIC cambia el formato, el primer
-// lugar donde se ve es este archivo (y `node src/cli.js --whois`).
-const OK = `% La informacion que se brinda es solo a titulo informativo.
+// Respuesta real de whois.nic.ar (rivara.com.ar, octubre de 2026), recortada
+// y con el CUIT del titular reemplazado. Es la referencia de formato: si algun
+// dia NIC lo cambia, este archivo y `node src/cli.js --whois` son los dos
+// lugares donde se ve.
+//
+// Detalles del formato real que importan y que el parser tiene que soportar:
+//   - las fechas van como 'AAAA-MM-DD HH:MM:SS', sin huso
+//   - `changed` trae microsegundos
+//   - despues del bloque del dominio vienen los del contacto y los nameservers,
+//     que repiten las claves `registrar` y `created`: vale la primera aparicion
+//   - cada `nserver` termina con un '()' que no es parte del nombre
+const OK = `% La informacion a la que estas accediendo se provee exclusivamente para
+% fines relacionados con operaciones sobre nombres de dominios y DNS,
+% quedando absolutamente prohibido su uso para otros fines.
 %
-domain:		rivara.com.ar
-registrant:	20000000001
-registrar:	nicar
-registered:	2011-02-16T00:00:00.000-03:00
-changed:	2025-11-18T10:21:03.000-03:00
-expire:		2026-11-20T00:00:00.000-03:00
+% La informacion personal que consta en la base de datos generada a partir
+% del sistema de registro de nombres de dominios se encuentra amparada por
+% la Ley N 25326 "Proteccion de Datos Personales".
 
-nserver:	ns1.ejemplo.com.ar
-nserver:	ns2.ejemplo.com.ar
-dnssec:		unsigned
+domain:         rivara.com.ar
+registrant:     30000000000
+registrar:      nicar
+registered:     2014-12-16 00:00:00
+changed:        2025-12-23 18:22:11.324369
+expire:         2026-12-16 00:00:00
+
+contact:        30000000000
+name:           RIVARA S A
+registrar:      nicar
+created:        2014-12-01 00:00:00
+changed:        2025-12-23 18:22:20.627597
+
+nserver:        mona.ns.cloudflare.com ()
+nserver:        darwin.ns.cloudflare.com ()
+registrar:      nicar
+created:        2016-07-01 00:39:08.304005
 `
 
 const LIBRE = `% La informacion que se brinda es solo a titulo informativo.
@@ -26,14 +47,23 @@ const LIBRE = `% La informacion que se brinda es solo a titulo informativo.
 
 const LIMITE = `% Se excedio el limite de consultas permitidas. Intente mas tarde.`
 
-test('lee el vencimiento del formato actual de NIC', () => {
+test('lee el vencimiento del formato real de NIC', () => {
   const d = parsearWhois(OK)
   assert.equal(d.registrado, true)
-  assert.equal(d.vence, '2026-11-20')
-  assert.equal(d.registradoEn, '2011-02-16')
-  assert.equal(d.cambiadoEn, '2025-11-18')
+  assert.equal(d.vence, '2026-12-16')
+  assert.equal(d.cambiadoEn, '2025-12-23')
   assert.equal(d.registrador, 'nicar')
-  assert.deepEqual(d.nameservers, ['ns1.ejemplo.com.ar', 'ns2.ejemplo.com.ar'])
+  assert.deepEqual(d.nameservers, ['mona.ns.cloudflare.com', 'darwin.ns.cloudflare.com'])
+})
+
+test('el alta sale de `registered` y no del `created` del contacto, que viene despues', () => {
+  // Las dos claves existen en la misma respuesta con fechas distintas; la del
+  // bloque del dominio es la primera y es la que vale.
+  assert.equal(parsearWhois(OK).registradoEn, '2014-12-16')
+})
+
+test('acepta el formato ISO con huso, por si NIC vuelve a el', () => {
+  assert.equal(parsearWhois('expire:\t2026-11-20T00:00:00.000-03:00').vence, '2026-11-20')
 })
 
 test('acepta otros nombres de campo y otros formatos de fecha', () => {

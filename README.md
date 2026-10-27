@@ -184,20 +184,31 @@ dominio como "sin dato", guarda la respuesta cruda y la ofrece en el panel
 agrega el alias nuevo en `server/src/whoisAr.js` y se suma un caso a
 `server/test/whois.test.js`.
 
-El fixture de `server/test/whois.test.js` refleja el formato conocido:
+El fixture de `server/test/whois.test.js` es la respuesta **real** de NIC
+(octubre de 2026), con el CUIT del titular reemplazado:
 
 ```
-domain:		rivara.com.ar
-registrant:	20000000001
-registrar:	nicar
-registered:	2011-02-16T00:00:00.000-03:00
-changed:	2025-11-18T10:21:03.000-03:00
-expire:		2026-11-20T00:00:00.000-03:00
-nserver:	ns1.ejemplo.com.ar
+domain:         rivara.com.ar
+registrant:     30000000000
+registrar:      nicar
+registered:     2014-12-16 00:00:00
+changed:        2025-12-23 18:22:11.324369
+expire:         2026-12-16 00:00:00
+
+contact:        30000000000
+name:           RIVARA S A
+registrar:      nicar
+created:        2014-12-01 00:00:00
+
+nserver:        mona.ns.cloudflare.com ()
+nserver:        darwin.ns.cloudflare.com ()
 ```
 
-Conviene confirmarlo contra la respuesta real la primera vez, con
-`node src/cli.js --whois rivara.com.ar`.
+Tres detalles del formato que el parser contempla: las fechas van sin huso
+horario y `changed` trae microsegundos; después del bloque del dominio vienen
+los del contacto y los nameservers, que **repiten** las claves `registrar` y
+`created` (vale la primera aparición, la del dominio); y cada `nserver` termina
+con un `()` que no es parte del nombre.
 
 ## Seguridad y reversibilidad
 
