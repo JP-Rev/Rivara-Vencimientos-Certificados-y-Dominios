@@ -10,7 +10,12 @@ const MESES = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'O
 const fechaCorta = (f) =>
   `${DIAS[f.getDay()]} ${String(f.getDate()).padStart(2, '0')} ${MESES[f.getMonth()]}`
 
-const fechaHora = (iso) => (iso ? new Date(iso).toLocaleString('es-AR') : 'nunca')
+// 24 horas explicito: segun el navegador, es-AR puede salir en formato de 12 h
+// y "06:37" para las 18:37 es justo la clase de ambiguedad que no sirve cuando
+// se mira a que hora se verifico por ultima vez.
+const fechaHora = (iso) => (iso
+  ? new Date(iso).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'medium', hourCycle: 'h23' })
+  : 'nunca')
 
 // dd/mm/aaaa a partir de 'YYYY-MM-DD'. Sin pasar por Date para que no se corra
 // un dia segun el huso del navegador.
@@ -251,9 +256,21 @@ function Dominio({ dominio: d, esAdmin, graciaDias }) {
 
       <div className="dm-fila-texto">
         <strong className="dm-nombre">{d.dominio}</strong>
-        <span className="dm-plazo">
-          {d.vence ? <>Vence el <strong>{dmy(d.vence)}</strong> — {d.plazo}</> : 'Sin fecha de vencimiento en el WHOIS'}
-        </span>
+
+        {/* La fecha es el dato por el que existe la pantalla: va grande y con el
+            color del estado, para que se lea de un vistazo y desde lejos. */}
+        {d.vence ? (
+          <div className="dm-vence">
+            <span className="dm-vence-etiqueta">Vence el</span>
+            <span className="dm-vence-fecha rv-num">{dmy(d.vence)}</span>
+            <span className="dm-vence-plazo">{d.plazo}</span>
+          </div>
+        ) : (
+          <div className="dm-vence dm-vence--sin">
+            <span className="dm-vence-fecha">Sin fecha</span>
+            <span className="dm-vence-plazo">El WHOIS no devolvió el vencimiento</span>
+          </div>
+        )}
 
         <dl className="dm-datos">
           <div>
@@ -307,14 +324,37 @@ function Dominio({ dominio: d, esAdmin, graciaDias }) {
   )
 }
 
+// Los paneles del riel son de consulta, no de lectura diaria: cerrados por
+// defecto para que la portada muestre los dominios y nada mas. El resumen del
+// encabezado deja ver lo esencial sin abrir nada.
+function Panel({ icono, titulo, resumen, abierto = false, children }) {
+  return (
+    <details className="rv-card dm-panel" open={abierto}>
+      <summary className="dm-panel-cabecera">
+        <span className="rv-eyebrow"><Icono clave={icono} tamano={16} /> {titulo}</span>
+        {resumen && <span className="dm-panel-resumen">{resumen}</span>}
+        <span className="dm-panel-flecha" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </span>
+      </summary>
+      <div className="dm-panel-cuerpo">{children}</div>
+    </details>
+  )
+}
+
 function PanelMail({ config, chequeo, esAdmin, trabajando, onProbar }) {
   return (
-    <div className="rv-card dm-panel">
-      <span className="rv-eyebrow"><Icono clave="sobre" tamano={16} /> Avisos por mail</span>
-
-      {config.mail.configurado
-        ? <p className="dm-panel-texto">Activos.</p>
-        : <p className="dm-panel-texto">Sin configurar: no se envía ningún aviso.</p>}
+    <Panel
+      icono="sobre"
+      titulo="Avisos por mail"
+      resumen={config.mail.configurado ? 'Activos' : 'Sin configurar'}
+    >
+      {!config.mail.configurado && (
+        <p className="dm-panel-texto">Sin configurar: no se envía ningún aviso.</p>
+      )}
 
       {esAdmin && (
         <dl className="dm-datos dm-datos--apiladas">
@@ -355,14 +395,13 @@ function PanelMail({ config, chequeo, esAdmin, trabajando, onProbar }) {
           {trabajando === 'mail' ? 'Enviando…' : 'Enviar mail de prueba'}
         </button>
       )}
-    </div>
+    </Panel>
   )
 }
 
 function PanelRenovacion() {
   return (
-    <div className="rv-card dm-panel">
-      <span className="rv-eyebrow"><Icono clave="documento" tamano={16} /> Cómo se renueva</span>
+    <Panel icono="documento" titulo="Cómo se renueva" resumen="En TAD">
       <ol className="dm-pasos">
         <li>
           Entrar a <strong>TAD</strong> con CUIT y Clave Fiscal.
@@ -383,7 +422,7 @@ function PanelRenovacion() {
         La ventana va desde 30 días antes del vencimiento hasta 45 días después. Vencido,
         el dominio queda sin DNS hasta que se acredite el pago.
       </p>
-    </div>
+    </Panel>
   )
 }
 
@@ -391,8 +430,11 @@ function PanelRenovacion() {
 // apuntando a alguien que ya no esta en la empresa.
 function PanelTraspaso({ config }) {
   return (
-    <div className="rv-card dm-panel">
-      <span className="rv-eyebrow"><Icono clave="personas" tamano={16} /> Traspaso de alertas</span>
+    <Panel
+      icono="personas"
+      titulo="Traspaso de alertas"
+      resumen={config.mail.para[0] ?? 'sin destinatario'}
+    >
       <p className="dm-panel-texto">
         Hoy los avisos van a <strong>{config.mail.para.join(', ') || 'nadie'}</strong>.
         Si esa persona deja la empresa, hay que cambiar el destinatario o los
@@ -409,7 +451,7 @@ function PanelTraspaso({ config }) {
         todas: <code>grep -rl "jreale@rivara.com.ar" /srv/*/.env</code>. El procedimiento
         completo está en <code>docs/TRASPASO.md</code> del repositorio.
       </p>
-    </div>
+    </Panel>
   )
 }
 
@@ -423,8 +465,11 @@ function Bitacora() {
   if (!avisos) return null
 
   return (
-    <div className="rv-card dm-panel">
-      <span className="rv-eyebrow"><Icono clave="reloj" tamano={16} /> Últimos avisos</span>
+    <Panel
+      icono="reloj"
+      titulo="Últimos avisos"
+      resumen={avisos.length ? `${avisos.length}` : 'ninguno'}
+    >
       {avisos.length === 0 ? (
         <p className="dm-panel-texto">
           Todavía no se envió ningún aviso. Mientras todo esté al día, eso es lo esperado.
@@ -445,6 +490,6 @@ function Bitacora() {
           ))}
         </ul>
       )}
-    </div>
+    </Panel>
   )
 }

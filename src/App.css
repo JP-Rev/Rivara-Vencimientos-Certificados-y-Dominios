@@ -78,7 +78,32 @@
 .dm-fila { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px; align-items: start; padding: 18px; }
 .dm-fila-texto { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .dm-nombre { font-size: 20px; font-weight: 800; letter-spacing: -0.01em; word-break: break-all; }
-.dm-plazo { font-size: 14px; font-weight: 600; color: var(--rv-texto-2); }
+.dm-vence { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin: 2px 0 2px; }
+.dm-vence-etiqueta {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--rv-texto-4);
+}
+.dm-vence-fecha {
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  color: var(--rv-verde);
+}
+.dm-vence-plazo { font-size: 15px; font-weight: 700; color: var(--rv-texto-2); }
+
+/* La fecha toma el color del estado: en bordo cuando hay que actuar. */
+.dm-fila--critico .dm-vence-fecha,
+.dm-fila--gracia .dm-vence-fecha,
+.dm-fila--perdido .dm-vence-fecha,
+.dm-fila--critico .dm-vence-plazo,
+.dm-fila--gracia .dm-vence-plazo,
+.dm-fila--perdido .dm-vence-plazo { color: var(--rv-bordo); }
+
+.dm-vence--sin .dm-vence-fecha { font-size: 22px; color: var(--rv-texto-3); }
 .dm-estado { align-self: start; }
 
 /* Un filo de color a la izquierda: distingue de un vistazo cual mirar sin
@@ -114,8 +139,54 @@
 
 /* ---- Paneles del riel ---- */
 
-.dm-panel { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.dm-panel { padding: 0; }
 .dm-panel .rv-eyebrow { display: inline-flex; align-items: center; gap: 7px; }
+
+/* El encabezado es el resorte: cerrado muestra titulo y resumen, abierto el
+   contenido. El marcador propio del navegador se saca porque dibuja un
+   triangulo que no es del sistema. */
+.dm-panel-cabecera {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  border-radius: var(--rv-r-lg);
+}
+
+.dm-panel-cabecera::-webkit-details-marker { display: none; }
+.dm-panel-cabecera:hover { background: var(--rv-tint); }
+.dm-panel-cabecera:focus-visible { outline: 2px solid var(--rv-verde); outline-offset: -2px; }
+
+.dm-panel-resumen {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--rv-texto-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 45%;
+}
+
+.dm-panel-flecha { flex: none; display: flex; color: var(--rv-texto-3); transition: transform 0.15s ease; }
+.dm-panel[open] .dm-panel-flecha { transform: rotate(180deg); }
+.dm-panel[open] .dm-panel-cabecera { border-radius: var(--rv-r-lg) var(--rv-r-lg) 0 0; }
+.dm-panel[open] .dm-panel-resumen { display: none; }
+
+.dm-panel-cuerpo {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 0 16px 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dm-panel-flecha { transition: none; }
+}
 .dm-panel-texto { margin: 0; font-size: 14px; line-height: 1.5; color: var(--rv-texto-2); }
 .dm-panel code { font-size: 12px; padding: 1px 5px; background: var(--rv-bg); border-radius: 6px; }
 
