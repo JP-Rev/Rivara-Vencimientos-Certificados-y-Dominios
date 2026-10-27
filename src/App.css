@@ -51,6 +51,7 @@
 
 .dm-alerta-disco { background: rgba(255, 255, 255, 0.16); color: #fff; }
 .dm-alerta-texto { flex: 1; min-width: 0; font-size: 14px; line-height: 1.45; }
+.dm-alerta-link { font-size: 13px; font-weight: 700; white-space: nowrap; color: #fff; }
 
 /* ---- Hero ---- */
 
@@ -156,4 +157,5 @@
   .dm-estado { grid-column: 2; order: -1; justify-self: start; }
   .dm-alerta { flex-wrap: wrap; }
   .dm-alerta-texto { flex-basis: 100%; }
+  .dm-alerta-link { flex-basis: 100%; }
 }

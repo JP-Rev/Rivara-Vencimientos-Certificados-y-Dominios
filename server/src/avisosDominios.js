@@ -124,8 +124,9 @@ export function decidirAviso({
 // ---- Textos del mail ------------------------------------------------------
 
 const RENOVACION =
-  'La renovación no es automática: se hace en TAD (tramitesadistancia.gob.ar) con CUIT y Clave Fiscal, ' +
-  'y la ventana va desde 30 días antes del vencimiento hasta 45 días después.'
+  'La renovación no es automática: se hace en TAD con CUIT y Clave Fiscal, y la ventana ' +
+  'va desde 30 días antes del vencimiento hasta 45 días después.\n' +
+  'Trámites a Distancia: https://tramitesadistancia.gob.ar/'
 
 export function armarMail(aviso, { dominio, graciaDias = 45 }) {
   const vence = fechaLegible(aviso.vence)

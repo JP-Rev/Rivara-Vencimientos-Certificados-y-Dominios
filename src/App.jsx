@@ -37,6 +37,10 @@ const ICONO_ESTADO = {
   gracia: 'alerta', perdido: 'alerta', desconocido: 'info',
 }
 
+// Donde se renueva un dominio .ar. No es un enlace que cambie seguido, pero
+// aparece en la pantalla y en los mails, asi que se escribe una sola vez.
+export const TAD = 'https://tramitesadistancia.gob.ar/'
+
 // Los estados que ameritan el cartel rojo arriba de todo.
 const PREOCUPA = new Set(['critico', 'gracia', 'perdido'])
 
@@ -138,6 +142,9 @@ export default function App() {
             {problemas.map((d) => `${d.dominio} ${d.plazo}`).join(' · ')}.
             {' '}La renovación no es automática.
           </span>
+          <a className="dm-alerta-link" href={TAD} target="_blank" rel="noopener noreferrer">
+            Renovar en TAD →
+          </a>
         </div>
       )}
 
@@ -357,11 +364,21 @@ function PanelRenovacion() {
     <div className="rv-card dm-panel">
       <span className="rv-eyebrow"><Icono clave="documento" tamano={16} /> Cómo se renueva</span>
       <ol className="dm-pasos">
-        <li>Entrar a <strong>TAD</strong> (tramitesadistancia.gob.ar) con CUIT y Clave Fiscal.</li>
+        <li>
+          Entrar a <strong>TAD</strong> con CUIT y Clave Fiscal.
+        </li>
         <li>Buscar el trámite de renovación de dominios de NIC Argentina.</li>
         <li>Pagar el trámite y esperar la acreditación (puede tardar hasta 1 hora).</li>
         <li>Volver acá y usar <strong>Verificar ahora</strong> para confirmar la fecha nueva.</li>
       </ol>
+      <a
+        className="rv-btn rv-btn--secundario"
+        href={TAD}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        <Icono clave="enlace" tamano={16} />Abrir Trámites a Distancia
+      </a>
       <p className="rv-meta">
         La ventana va desde 30 días antes del vencimiento hasta 45 días después. Vencido,
         el dominio queda sin DNS hasta que se acredite el pago.
