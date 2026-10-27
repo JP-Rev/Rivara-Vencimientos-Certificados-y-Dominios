@@ -51,7 +51,7 @@ export async function enviarMail({ asunto, texto }) {
 export async function mailDePrueba() {
   const { host, puerto, seguridad } = config.smtp
   await enviarMail({
-    asunto: '[Vencimientos NIC.ar] Mail de prueba',
+    asunto: '[Vencimientos Rivara] Mail de prueba',
     texto: [
       'Si estás leyendo esto, el control de vencimiento de dominios puede avisar por mail.',
       '',

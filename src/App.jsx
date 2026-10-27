@@ -34,12 +34,15 @@ const CHIP = {
   critico: 'dm-chip--alerta',
   gracia: 'dm-chip--alerta',
   perdido: 'dm-chip--alerta',
+  vencido: 'dm-chip--alerta',
+  ilegible: 'dm-chip--alerta',
   desconocido: 'rv-chip--neutro',
 }
 
 const ICONO_ESTADO = {
   ok: 'chequeo', proximo: 'reloj', critico: 'alerta',
-  gracia: 'alerta', perdido: 'alerta', desconocido: 'info',
+  gracia: 'alerta', perdido: 'alerta', vencido: 'alerta',
+  ilegible: 'alerta', desconocido: 'info',
 }
 
 // Donde se renueva un dominio .ar. No es un enlace que cambie seguido, pero
@@ -47,7 +50,7 @@ const ICONO_ESTADO = {
 export const TAD = 'https://tramitesadistancia.gob.ar/'
 
 // Los estados que ameritan el cartel rojo arriba de todo.
-const PREOCUPA = new Set(['critico', 'gracia', 'perdido'])
+const PREOCUPA = new Set(['critico', 'gracia', 'perdido', 'vencido', 'ilegible'])
 
 export default function App() {
   const [datos, setDatos] = useState(null)
@@ -78,8 +81,12 @@ export default function App() {
   if (error && !datos) return <p className="rv-nota rv-nota--error dm-suelta">{error}</p>
   if (!datos) return <p className="dm-suelta">Cargando…</p>
 
-  const { dominios, config, chequeo, usuario } = datos
-  const problemas = dominios.filter((d) => PREOCUPA.has(d.severidad))
+  const { dominios, certificados = [], config, chequeo, usuario } = datos
+  const problemas = [
+    ...dominios.filter((d) => PREOCUPA.has(d.severidad)).map((d) => ({ que: d.dominio, plazo: d.plazo })),
+    ...certificados.filter((c) => PREOCUPA.has(c.severidad))
+      .map((c) => ({ que: `certificado de ${c.etiqueta}`, plazo: c.severidad === 'ilegible' ? 'no se pudo leer' : c.plazo })),
+  ]
   const chequeoFallando = dominios.filter((d) => d.fallos > 0)
 
   async function accion(clave, fn, exito) {
@@ -103,8 +110,8 @@ export default function App() {
         <span className="dm-marca">
           <img src={logo} alt="Rivara" />
           <span className="dm-marca-texto">
-            <strong>Vencimientos NIC.ar</strong>
-            <small>Dominios .ar de Rivara</small>
+            <strong>Vencimientos</strong>
+            <small>Dominios .ar y certificados de ARCA</small>
           </span>
         </span>
 
@@ -141,10 +148,10 @@ export default function App() {
           <span className="dm-alerta-texto">
             <strong>
               {problemas.length === 1
-                ? `${problemas[0].dominio} necesita atención.`
-                : `${problemas.length} dominios necesitan atención.`}
+                ? `${problemas[0].que} necesita atención.`
+                : `${problemas.length} vencimientos necesitan atención.`}
             </strong>{' '}
-            {problemas.map((d) => `${d.dominio} ${d.plazo}`).join(' · ')}.
+            {problemas.map((p) => `${p.que} ${p.plazo}`).join(' · ')}.
             {' '}La renovación no es automática.
           </span>
           <a className="dm-alerta-link" href={TAD} target="_blank" rel="noopener noreferrer">
@@ -172,15 +179,20 @@ export default function App() {
 
       <section className="rv-hero dm-hero">
         <span className="dm-hero-texto">
-          <strong>{dominios.length} {dominios.length === 1 ? 'dominio' : 'dominios'} bajo control</strong>
+          <strong>
+            {dominios.length} {dominios.length === 1 ? 'dominio' : 'dominios'}
+            {certificados.length > 0 && ` y ${certificados.length} certificado${certificados.length === 1 ? '' : 's'}`}
+            {' '}bajo control
+          </strong>
           <small>
-            La fecha se relee del WHOIS de NIC en cada chequeo: no hay ninguna fecha
-            anotada a mano que pueda quedar desactualizada.
+            Las fechas se releen de la fuente en cada chequeo —el WHOIS de NIC y el
+            propio archivo .crt—, así que no hay ninguna anotada a mano que pueda
+            quedar vieja.
           </small>
         </span>
         <span className="dm-hero-cifras">
           <span>
-            <strong className="rv-num">{masProximo(dominios)}</strong>
+            <strong className="rv-num">{masProximo([...dominios, ...certificados])}</strong>
             <small>Próximo vencimiento</small>
           </span>
           <span>
@@ -196,6 +208,18 @@ export default function App() {
           {dominios.map((d) => (
             <Dominio dominio={d} key={d.dominio} esAdmin={usuario.esAdmin} graciaDias={config.graciaDias} />
           ))}
+
+          {certificados.length > 0 && (
+            <>
+              <div className="dm-titulo">
+                <h2>Certificados digitales</h2>
+                <span className="rv-meta">ARCA · SoftCereal</span>
+              </div>
+              {certificados.map((c) => (
+                <Certificado cert={c} key={c.clave} esAdmin={usuario.esAdmin} />
+              ))}
+            </>
+          )}
         </main>
 
         <aside className="dm-riel">
@@ -219,9 +243,10 @@ export default function App() {
 }
 
 // El dato que resume todo en un numero: cuanto falta para el primer
-// vencimiento. Un dominio vencido manda sobre uno que vence en 200 dias.
-function masProximo(dominios) {
-  const conFecha = dominios.filter((d) => d.dias != null)
+// vencimiento, sea de un dominio o de un certificado. Algo vencido manda sobre
+// algo que vence en 200 dias.
+function masProximo(items) {
+  const conFecha = items.filter((d) => d.dias != null)
   if (!conFecha.length) return '—'
   const dias = Math.min(...conFecha.map((d) => d.dias))
   if (dias < 0) return 'vencido'
@@ -239,7 +264,7 @@ function SinSesion() {
         <h1>Iniciá sesión en el portal</h1>
         <p>
           Esta aplicación usa la misma sesión que el resto de la intranet. Entrá por el
-          portal y volvé a abrir Vencimientos NIC.ar.
+          portal y volvé a abrir Vencimientos.
         </p>
         <a className="rv-btn rv-btn--primario" href={portal}>Ir al portal</a>
       </div>
@@ -345,6 +370,75 @@ function Panel({ icono, titulo, resumen, abierto = false, children }) {
   )
 }
 
+function Certificado({ cert: c, esAdmin }) {
+  return (
+    <article className={`rv-card dm-fila dm-fila--${c.severidad}`}>
+      <span className="rv-disco dm-disco">
+        <Icono clave="llave" tamano={24} />
+      </span>
+
+      <div className="dm-fila-texto">
+        <strong className="dm-nombre">{c.etiqueta}</strong>
+
+        {c.vence ? (
+          <div className="dm-vence">
+            <span className="dm-vence-etiqueta">Vence el</span>
+            <span className="dm-vence-fecha rv-num">{dmy(c.vence)}</span>
+            <span className="dm-vence-plazo">{c.plazo}</span>
+          </div>
+        ) : (
+          <div className="dm-vence dm-vence--sin">
+            <span className="dm-vence-fecha">Sin fecha</span>
+            <span className="dm-vence-plazo">No se pudo leer el certificado</span>
+          </div>
+        )}
+
+        <dl className="dm-datos">
+          <div>
+            <dt>Emitido el</dt>
+            <dd className="rv-num">{dmy(c.desde)}</dd>
+          </div>
+          <div>
+            <dt>Verificado</dt>
+            <dd>{fechaHora(c.verificadoEn)}</dd>
+          </div>
+          {esAdmin && (
+            <div className="dm-datos-ancho">
+              <dt>Archivo</dt>
+              <dd className="dm-ruta">{c.ruta}</dd>
+            </div>
+          )}
+          {esAdmin && c.sujeto && (
+            <div className="dm-datos-ancho">
+              <dt>Titular del certificado</dt>
+              <dd>{c.sujeto}</dd>
+            </div>
+          )}
+        </dl>
+
+        {c.severidad === 'vencido' && (
+          <p className="rv-nota rv-nota--error dm-nota-fila">
+            ARCA ya no acepta este certificado: la facturación electrónica y las
+            liquidaciones que lo usen <strong>están cortadas</strong> hasta que se
+            reemplace el archivo. Un certificado no tiene período de gracia.
+          </p>
+        )}
+        {c.severidad === 'ilegible' && (
+          <p className="rv-nota rv-nota--error dm-nota-fila">
+            No se pudo leer el archivo{c.ultimoError ? `: ${c.ultimoError}` : '.'} Mientras
+            tanto, nadie va a avisar si este certificado vence.
+          </p>
+        )}
+      </div>
+
+      <span className={`rv-chip ${CHIP[c.severidad]} dm-estado`}>
+        <Icono clave={ICONO_ESTADO[c.severidad]} tamano={15} />
+        {c.etiquetaEstado}
+      </span>
+    </article>
+  )
+}
+
 function PanelMail({ config, chequeo, esAdmin, trabajando, onProbar }) {
   return (
     <Panel
@@ -441,7 +535,7 @@ function PanelTraspaso({ config }) {
         vencimientos van a avisar a una casilla que nadie lee.
       </p>
       <ol className="dm-pasos">
-        <li>En el servidor: <code>cd /srv/vencimientos-nicar</code></li>
+        <li>En el servidor: <code>cd /srv/vencimientos</code></li>
         <li>Editar el <code>.env</code> y cambiar <code>MAIL_PARA</code>.</li>
         <li><code>docker compose up -d</code> para que tome el valor nuevo.</li>
         <li>Volver acá y usar <strong>Enviar mail de prueba</strong> para confirmar.</li>

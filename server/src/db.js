@@ -70,6 +70,30 @@ export function migrate() {
       whois_crudo      TEXT
     );
 
+    -- Certificados digitales de ARCA. A diferencia de un dominio no tienen
+    -- periodo de gracia: el dia que vencen, ARCA deja de aceptarlos.
+    CREATE TABLE IF NOT EXISTS certificados (
+      clave           TEXT PRIMARY KEY,
+      etiqueta        TEXT NOT NULL DEFAULT '',
+      ruta            TEXT NOT NULL DEFAULT '',
+      vence           TEXT,
+      desde           TEXT,
+      sujeto          TEXT,
+      emisor          TEXT,
+      -- Huella del archivo leido: si cambia, el certificado fue reemplazado.
+      huella          TEXT,
+
+      vence_avisado   TEXT,
+      umbral_avisado  INTEGER,
+      ultimo_aviso_en TEXT,
+
+      fallos          INTEGER NOT NULL DEFAULT 0,
+      fallo_avisado   INTEGER NOT NULL DEFAULT 0,
+      ultimo_error    TEXT,
+      verificado_en   TEXT,
+      revisado_en     TEXT
+    );
+
     -- Bitacora corta de lo que se mando, para poder responder "¿avisó?" sin
     -- entrar al servidor de mail.
     CREATE TABLE IF NOT EXISTS avisos (

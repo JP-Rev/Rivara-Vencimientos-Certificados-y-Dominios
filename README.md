@@ -1,14 +1,21 @@
-# Vencimientos NIC.ar
+# Vencimientos — dominios y certificados
 
-Controla la fecha de vencimiento de los dominios `.ar` de Rivara en NIC
-Argentina y avisa por mail antes de que venzan. Es una aplicación más de la
-intranet: misma identidad visual que el portal, misma sesión, mismo Docker.
+Controla lo que vence y nadie mira: los **dominios `.ar`** de Rivara en NIC
+Argentina y los **certificados digitales de ARCA** que usa SoftCereal. Avisa
+por mail antes de que venzan. Es una aplicación más de la intranet: misma
+identidad visual que el portal, misma sesión, mismo Docker.
 
-Dominios que controla por defecto:
+Dominios (vía WHOIS de NIC):
 
 - `rivara.com.ar`
 - `latranqueraverde.com.ar`
 - `praderanatural.com.ar`
+
+Certificados (`certificado.crt`, leídos del recurso de red `\\server\d`):
+
+- Factura Electrónica — `Algoritmo/Factura Electronica/`
+- Liquidación electrónica PR — `Algoritmo/Liquidacion electronica PR/`
+- Liquidación electrónica LTV — `Algoritmo/Liquidacion Electronica LTV/`
 
 ## Por qué existe
 
@@ -23,6 +30,10 @@ Lo caro no es el trámite, es no enterarse:
   empresa.
 - **Pasado el período de gracia**, NIC lo libera y cualquiera puede registrarlo.
 
+Con los certificados es peor, porque **no hay período de gracia**: el día que
+vence, ARCA deja de aceptarlo y la facturación electrónica y las liquidaciones
+se cortan en el acto. Por eso los avisos arrancan 60 días antes.
+
 ## Cómo funciona
 
 - Una vez por día consulta el **WHOIS de NIC** (`whois.nic.ar`, puerto 43) y lee
@@ -36,23 +47,29 @@ Lo caro no es el trámite, es no enterarse:
   el estado vive en un SQLite dentro del volumen.
 - Detecta la renovación (la fecha del WHOIS se corrió hacia adelante) y manda un
   mail de confirmación.
-- Si el chequeo falla varias veces seguidas, avisa. **Una herramienta de alertas
-  que falla en silencio es peor que no tenerla.**
+- Para los certificados lee el `.crt` del recurso de red con `smbclient` (o de
+  un volumen montado, si la ruta es absoluta), saca el `notAfter` del X.509 y
+  aplica la misma lógica, con umbrales de 60, 30, 15, 7, 3, 1 y 0 días. Vencido,
+  el aviso es diario y no se detiene: no hay nada que "se libere".
+- Si no puede leer un certificado —el servidor de archivos caído, la contraseña
+  de red vencida, permisos cambiados— **también manda mail**, a los 2 intentos
+  fallidos. Lo mismo con el WHOIS, a los 3. **Una herramienta de alertas que
+  falla en silencio es peor que no tenerla.**
 
 ## Puesta en marcha
 
 ```bash
 # 1. Clonar en el servidor
 cd /srv
-git clone https://github.com/JP-Rev/Rivara-Vencimientos-NICar.git vencimientos-nicar
-cd vencimientos-nicar
+git clone https://github.com/JP-Rev/Rivara-Vencimientos-Certificados-y-Dominios.git vencimientos
+cd vencimientos
 
 # 2. Preparar el directorio de datos
 #    El chown es necesario: el contenedor corre como usuario no-root (uid 1000)
 #    y un directorio creado con sudo queda a nombre de root, con lo cual SQLite
 #    no puede escribir y el contenedor entra en bucle de reinicio.
-sudo mkdir -p /storage/vencimientos-nicar
-sudo chown -R 1000:1000 /storage/vencimientos-nicar
+sudo mkdir -p /storage/vencimientos
+sudo chown -R 1000:1000 /storage/vencimientos
 
 # 3. Configurar
 cp .env.example .env
@@ -77,6 +94,9 @@ docker compose exec vencimientos node src/cli.js --whois rivara.com.ar
 
 # ¿Qué mails mandaría hoy? (no envía nada ni toca el estado)
 docker compose exec vencimientos node src/cli.js --dry-run
+
+# ¿Se puede leer un certificado del recurso de red?
+docker compose exec vencimientos node src/cli.js --cert "Algoritmo/Factura Electronica/certificado.crt"
 
 # ¿El SMTP funciona?
 docker compose exec vencimientos node src/cli.js --test-mail
@@ -105,6 +125,12 @@ Todas en `.env` (ver `.env.example`). El `.env` **nunca** se commitea.
 | `DOMINIOS_HORA` | `9` | Hora local del chequeo diario. |
 | `TZ` | `America/Argentina/Buenos_Aires` | Zona horaria. Importa: los días restantes se cuentan en hora local. |
 | `DOMINIOS_FALLOS_PARA_AVISAR` | `3` | Fallos seguidos antes de avisar que el chequeo no anda. |
+| `CERTIFICADOS` | los tres de SoftCereal | `Etiqueta=ruta`, separados por `;`. Vacío desactiva esta parte. |
+| `CERTIFICADOS_UMBRALES` | `60,30,15,7,3,1,0` | Días restantes en los que avisa. |
+| `CERTIFICADOS_FALLOS_PARA_AVISAR` | `2` | Fallos de lectura seguidos antes de avisar que no llega al archivo. |
+| `SMB_SERVIDOR` / `SMB_RECURSO` | `server` / `d` | El recurso compartido: `\\server\d`. |
+| `SMB_USUARIO` / `SMB_PASSWORD` | — | Credenciales de red. **Usar una cuenta dedicada de solo lectura** (ver abajo). |
+| `SMB_DOMINIO` | — | Dominio Windows, si hace falta. |
 | `SMTP_HOST` / `SMTP_PUERTO` | — / `587` | Servidor de correo. |
 | `SMTP_SEGURIDAD` | `starttls` | `starttls` (587), `ssl` (465) o `none`. |
 | `SMTP_USUARIO` / `SMTP_PASSWORD` | — | Credenciales. Conviene una **contraseña de aplicación** o una casilla dedicada, nunca la clave principal. |
@@ -116,6 +142,38 @@ Los nombres en inglés que usan otras apps (`SMTP_PORT`, `SMTP_USER`,
 `SMTP_PASS`, `MAIL_FROM`, `MAIL_TO`) **también se leen**, así que un `.env`
 copiado de otro proyecto funciona sin renombrar nada.
 
+## Sobre las credenciales de red
+
+Las credenciales del `.env` quedan **en texto plano** en el servidor. Eso es
+inevitable si la app tiene que leer un recurso SMB por su cuenta, pero se
+acota:
+
+- Usar un **usuario de red dedicado, de solo lectura**, con permiso únicamente
+  sobre `Algoritmo`. Nunca una cuenta personal ni de administrador: si ese
+  `.env` se filtra (un backup, un `docker inspect`, alguien con acceso al
+  servidor), se filtra todo lo que esa cuenta pueda ver.
+- `chmod 600 .env`, para que no lo lea cualquier usuario del servidor.
+- La contraseña no sale nunca por la API ni se muestra en el panel, ni
+  enmascarada. Tampoco viaja por la línea de comandos: se escribe en un archivo
+  de autenticación temporal con permisos `600` dentro del contenedor, porque un
+  `ps` la dejaría a la vista.
+
+**La alternativa sin credenciales**, si preferís: montar el recurso en el host
+(`/etc/fstab` con un archivo de credenciales de root), bind-mountearlo de solo
+lectura en el contenedor, y poner en `CERTIFICADOS` rutas absolutas:
+
+```yaml
+volumes:
+  - /storage/vencimientos:/data
+  - /mnt/algoritmo:/certificados:ro
+```
+
+```bash
+CERTIFICADOS=Factura Electrónica=/certificados/Factura Electronica/certificado.crt;…
+```
+
+Así la app no sabe ninguna contraseña: el acceso lo maneja el sistema operativo.
+
 ## Quién ve qué
 
 La app usa la cookie `rivara_he` del portal: no tiene usuarios ni contraseñas
@@ -124,9 +182,9 @@ portal.
 
 - **Cualquier usuario con sesión** ve el estado de los dominios.
 - **Solo administradores** ven los destinatarios de los avisos, los datos del
-  servidor SMTP, el titular del dominio, la respuesta cruda del WHOIS, la
-  bitácora de avisos y el panel de traspaso; y solo ellos pueden forzar un
-  chequeo o mandar un mail de prueba.
+  servidor SMTP, el titular del dominio, la respuesta cruda del WHOIS, la ruta
+  de red de cada certificado, su titular, la bitácora de avisos y el panel de
+  traspaso; y solo ellos pueden forzar un chequeo o mandar un mail de prueba.
 
 ## Traspaso
 
@@ -161,14 +219,18 @@ cd server && npm test
 │   ├── App.jsx            la pantalla entera
 │   └── iconos.jsx         subconjunto del catálogo del portal
 ├── server/src/
-│   ├── whoisAr.js         consulta al puerto 43 + parser tolerante
-│   ├── avisosDominios.js  umbrales, gracia y textos de los mails (puro)
-│   ├── dominios.js        estado, chequeo y programación diaria
-│   ├── mailer.js          envío SMTP
-│   ├── config.js          variables de entorno
-│   ├── auth.js            valida la cookie del portal
-│   └── routes.js          API
-└── server/test/           parser y lógica de avisos, sin red
+│   ├── whoisAr.js            consulta al puerto 43 + parser tolerante
+│   ├── avisosDominios.js     umbrales, gracia y textos (puro)
+│   ├── avisosCertificados.js lo mismo para certificados (puro)
+│   ├── fechas.js             helpers de fecha compartidos
+│   ├── dominios.js           estado y chequeo de dominios
+│   ├── certificados.js       lectura SMB/local del .crt y chequeo
+│   ├── programador.js        el chequeo diario de las dos cosas
+│   ├── mailer.js             envío SMTP
+│   ├── config.js             variables de entorno
+│   ├── auth.js               valida la cookie del portal
+│   └── routes.js             API
+└── server/test/              parsers y lógica de avisos, sin red
 ```
 
 ### Sobre el parser del WHOIS
@@ -217,7 +279,7 @@ con un `()` que no es parte del nombre.
 - Consultas WHOIS con timeout y reintentos espaciados, una vez por día por
   dominio: el WHOIS de NIC es gratuito y compartido, y abusarlo lleva a que
   corten por límite de consultas.
-- El volumen `/storage/vencimientos-nicar` solo guarda el estado de los avisos.
+- El volumen `/storage/vencimientos` solo guarda el estado de los avisos.
   Se puede borrar sin riesgo: se regenera leyendo el WHOIS, con el único costo
   de repetir un aviso ya enviado.
 - La app no modifica nada fuera de su contenedor y su volumen. No renueva

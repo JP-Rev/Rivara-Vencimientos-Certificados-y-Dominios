@@ -1,8 +1,8 @@
 services:
   vencimientos:
     build: .
-    image: vencimientos-nicar:local
-    container_name: vencimientos-nicar
+    image: rivara-vencimientos:local
+    container_name: vencimientos
     ports:
       - "1011:80"
     env_file: .env
@@ -13,7 +13,7 @@ services:
     # El estado de los avisos ya enviados vive aca. Se puede borrar sin riesgo:
     # se regenera leyendo el WHOIS, al costo de repetir un aviso ya mandado.
     volumes:
-      - /storage/vencimientos-nicar:/data
+      - /storage/vencimientos:/data
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:80/healthz"]

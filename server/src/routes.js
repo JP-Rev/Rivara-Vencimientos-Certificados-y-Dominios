@@ -1,7 +1,9 @@
 import express from 'express'
 import { config, configPublica } from './config.js'
 import { requireAuth, requireAdmin } from './auth.js'
-import { estado, ultimosAvisos, verificar } from './dominios.js'
+import { estado, ultimosAvisos } from './dominios.js'
+import { estadoCertificados } from './certificados.js'
+import { verificarTodo } from './programador.js'
 import { mailDePrueba } from './mailer.js'
 
 export const api = express.Router()
@@ -15,6 +17,7 @@ api.get('/estado', (req, res) => {
   const admin = req.usuario.rol === 'ADMIN'
   const datos = estado()
   const publica = configPublica()
+  const certificados = estadoCertificados()
 
   res.json({
     usuario: { nombre: req.usuario.nombre, email: req.usuario.email, esAdmin: admin },
@@ -26,6 +29,12 @@ api.get('/estado', (req, res) => {
     dominios: datos.dominios.map((d) => (admin ? d : {
       ...d, registrante: null, whoisCrudo: null, ultimoError: d.ultimoError ? 'sin detalle' : null,
     })),
+    // La ruta de red y el error exacto son datos de infraestructura: al resto
+    // le alcanza con saber que vence y cuando.
+    certificados: certificados.map((c) => (admin ? c : {
+      ...c, ruta: null, sujeto: null, emisor: null,
+      ultimoError: c.ultimoError ? 'sin detalle' : null,
+    })),
   })
 })
 
@@ -35,9 +44,9 @@ api.use(requireAdmin)
 // siguiente se confirma en el momento que NIC ya tiene la fecha nueva.
 api.post('/verificar', async (_req, res) => {
   try {
-    const r = await verificar({ motivo: 'manual' })
-    if (r.yaCorriendo) return res.status(409).json({ error: 'Ya hay un chequeo en curso.' })
-    res.json({ ok: true, ...estado() })
+    const r = await verificarTodo({ motivo: 'manual' })
+    if (r.dominios?.yaCorriendo) return res.status(409).json({ error: 'Ya hay un chequeo en curso.' })
+    res.json({ ok: true, ...estado(), certificados: estadoCertificados() })
   } catch (e) {
     res.status(500).json({ error: e.message })
   }
@@ -46,8 +55,8 @@ api.post('/verificar', async (_req, res) => {
 // Chequeo en seco: dice que mails saldrian, sin enviarlos ni tocar el estado.
 api.post('/simular', async (_req, res) => {
   try {
-    const r = await verificar({ enviar: false, motivo: 'manual' })
-    if (r.yaCorriendo) return res.status(409).json({ error: 'Ya hay un chequeo en curso.' })
+    const r = await verificarTodo({ enviar: false, motivo: 'manual' })
+    if (r.dominios?.yaCorriendo) return res.status(409).json({ error: 'Ya hay un chequeo en curso.' })
     res.json(r)
   } catch (e) {
     res.status(500).json({ error: e.message })

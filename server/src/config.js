@@ -13,6 +13,14 @@ const numero = (valor, porDefecto) => {
 // incluso sin .env; igual se pueden cambiar por entorno sin tocar el codigo.
 const DOMINIOS_POR_DEFECTO = 'rivara.com.ar,latranqueraverde.com.ar,praderanatural.com.ar'
 
+// Los tres certificados de SoftCereal, en el recurso \\server\d. Las rutas van
+// con barra normal aunque el recurso sea de Windows: smbclient las traduce.
+const CERTIFICADOS_POR_DEFECTO = [
+  'Factura Electrónica=Algoritmo/Factura Electronica/certificado.crt',
+  'Liquidación electrónica PR=Algoritmo/Liquidacion electronica PR/certificado.crt',
+  'Liquidación electrónica LTV=Algoritmo/Liquidacion Electronica LTV/certificado.crt',
+].join(';')
+
 export const config = {
   puerto: numero(process.env.PORT, 80),
   dataDir: process.env.DATA_DIR || '/data',
@@ -38,6 +46,50 @@ export const config = {
   // Fallos consecutivos antes de avisar que el chequeo no funciona. Una
   // herramienta de alertas que falla en silencio es peor que no tenerla.
   fallosParaAvisar: numero(process.env.DOMINIOS_FALLOS_PARA_AVISAR, 3),
+
+  // Para los certificados el umbral es mas bajo: que el recurso de red no
+  // responda suele ser un problema real y accionable (servidor apagado,
+  // contrasena de red vencida, permisos cambiados), no un hipo pasajero como
+  // puede serlo una consulta WHOIS. Y cada fallo es un dia entero a ciegas.
+  certFallosParaAvisar: numero(process.env.CERTIFICADOS_FALLOS_PARA_AVISAR, 2),
+
+  // --- Certificados digitales (ARCA/AFIP) ---
+  // Formato: "Etiqueta=ruta;Etiqueta=ruta". La ruta es relativa al recurso
+  // compartido, o absoluta si empieza con "/" (un volumen montado en el
+  // contenedor, sin pasar por SMB).
+  certificados: (() => {
+    const crudo = process.env.CERTIFICADOS ?? CERTIFICADOS_POR_DEFECTO
+    return String(crudo).split(';').map((e) => e.trim()).filter(Boolean).map((entrada) => {
+      const corte = entrada.indexOf('=')
+      if (corte < 1) return null
+      const etiqueta = entrada.slice(0, corte).trim()
+      const ruta = entrada.slice(corte + 1).trim()
+      if (!etiqueta || !ruta) return null
+      // La clave es lo que identifica la fila en la base: se deriva de la
+      // etiqueta para que cambiar la ruta no pierda el estado de los avisos.
+      const clave = etiqueta.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+      return { clave, etiqueta, ruta }
+    }).filter(Boolean)
+  })(),
+
+  // Un certificado no tiene periodo de gracia: el dia que vence, ARCA deja de
+  // aceptarlo. Por eso los umbrales arrancan antes que los de un dominio.
+  certUmbrales: (() => {
+    const crudos = lista(process.env.CERTIFICADOS_UMBRALES || '60,30,15,7,3,1,0')
+      .map(Number).filter((n) => Number.isInteger(n) && n >= 0)
+    return [...new Set(crudos)].sort((a, b) => b - a)
+  })(),
+
+  // Credenciales del recurso de red donde viven los .crt. Solo hacen falta si
+  // alguna ruta NO es absoluta.
+  smb: {
+    servidor: process.env.SMB_SERVIDOR || '',
+    recurso: process.env.SMB_RECURSO || '',
+    usuario: process.env.SMB_USUARIO || '',
+    password: process.env.SMB_PASSWORD || '',
+    dominio: process.env.SMB_DOMINIO || '',
+  },
 
   smtp: {
     host: process.env.SMTP_HOST || '',
@@ -66,6 +118,13 @@ export const config = {
 export const configPublica = () => ({
   dominios: config.dominios,
   umbrales: config.umbrales,
+  certUmbrales: config.certUmbrales,
+  smb: {
+    // La contrasena no sale de aca nunca, ni enmascarada.
+    origen: config.smb.servidor ? `\\\\${config.smb.servidor}\\${config.smb.recurso}` : null,
+    usuario: config.smb.usuario || null,
+    configurado: Boolean(config.smb.servidor && config.smb.recurso && config.smb.usuario),
+  },
   graciaDias: config.graciaDias,
   hora: config.hora,
   zona: config.zona,

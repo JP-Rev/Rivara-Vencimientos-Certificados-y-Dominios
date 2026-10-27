@@ -71,6 +71,7 @@
 .dm-columna { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .dm-riel { display: flex; flex-direction: column; gap: 12px; }
 
+.dm-titulo { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .dm-titulo h2 { margin: 6px 0 0; font-size: 22px; font-weight: 800; letter-spacing: -0.01em; }
 
 /* ---- Fila de dominio ---- */
@@ -112,7 +113,17 @@
 .dm-fila--critico,
 .dm-fila--gracia,
 .dm-fila--perdido { box-shadow: inset 4px 0 0 var(--rv-bordo), var(--rv-sombra); }
+.dm-fila--vencido,
+.dm-fila--ilegible { box-shadow: inset 4px 0 0 var(--rv-bordo), var(--rv-sombra); }
 .dm-fila--desconocido { box-shadow: inset 4px 0 0 var(--rv-tint-borde), var(--rv-sombra); }
+
+.dm-fila--vencido .dm-vence-fecha,
+.dm-fila--vencido .dm-vence-plazo { color: var(--rv-bordo); }
+
+/* La ruta de red es larga y con espacios: que corte donde haga falta en vez
+   de estirar la tarjeta. */
+.dm-datos-ancho { grid-column: 1 / -1; }
+.dm-ruta { font-size: 13px; word-break: break-all; }
 
 .dm-chip--alerta { background: #FBEDED; color: var(--rv-bordo); }
 

@@ -6,7 +6,7 @@ import cookieParser from 'cookie-parser'
 import { config } from './config.js'
 import { migrate } from './db.js'
 import { api } from './routes.js'
-import { programar } from './dominios.js'
+import { programar } from './programador.js'
 
 const aqui = path.dirname(fileURLToPath(import.meta.url))
 const PUBLIC_DIR = process.env.PUBLIC_DIR || path.resolve(aqui, '../public')

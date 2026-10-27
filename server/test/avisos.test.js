@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { armarMail, decidirAviso, diasEntre, severidad, sumarDias } from '../src/avisosDominios.js'
+import { armarMail, decidirAviso, severidad } from '../src/avisosDominios.js'
+import { diasEntre, sumarDias } from '../src/fechas.js'
 
 const UMBRALES = [30, 15, 7, 3, 1, 0]
 const base = { umbrales: UMBRALES, graciaDias: 45 }

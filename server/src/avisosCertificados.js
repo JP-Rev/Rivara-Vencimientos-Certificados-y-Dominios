@@ -1,0 +1,133 @@
+import { fechaLegible, plazoTexto } from './fechas.js'
+import { diasEntre } from './fechas.js'
+import { umbralPendiente } from './avisosDominios.js'
+
+// Mismo criterio que con los dominios: logica pura, probada sin red y sin
+// esperar a que un certificado venza de verdad.
+//
+// La diferencia con un dominio es que un certificado NO tiene periodo de
+// gracia. El dia que vence, ARCA deja de aceptar el token y la facturacion
+// electronica se corta; no hay 45 dias de margen. Por eso vencido el aviso es
+// diario y no hay estado "liberado".
+
+export function severidadCert({ dias, legible = true }) {
+  if (!legible) return 'ilegible'
+  if (dias == null) return 'desconocido'
+  if (dias < 0) return 'vencido'
+  if (dias <= 15) return 'critico'
+  if (dias <= 45) return 'proximo'
+  return 'ok'
+}
+
+export const ETIQUETA_CERT = {
+  ok: 'Al día',
+  proximo: 'Por vencer',
+  critico: 'Urgente',
+  vencido: 'Vencido',
+  ilegible: 'No se pudo leer',
+  desconocido: 'Sin dato',
+}
+
+export function decidirAvisoCert({
+  hoy, vence, estado = {}, umbrales = [60, 30, 15, 7, 3, 1, 0],
+}) {
+  const previo = estado ?? {}
+
+  // Renovado: el .crt del servidor ya es otro, con fecha posterior.
+  if (vence && previo.venceAvisado && vence > previo.venceAvisado) {
+    return { tipo: 'renovado', vence, venceAnterior: previo.venceAvisado, dias: diasEntre(hoy, vence) }
+  }
+
+  if (!vence) return null
+
+  const dias = diasEntre(hoy, vence)
+
+  // Vencido: aviso diario. No hay nada que esperar, la facturacion ya no sale.
+  if (dias < 0) {
+    if (previo.ultimoAvisoEn === hoy) return null
+    return { tipo: 'vencido', vence, dias }
+  }
+
+  const umbral = umbralPendiente({ dias, umbrales, umbralAvisado: previo.umbralAvisado })
+  return umbral == null ? null : { tipo: 'umbral', vence, dias, umbral }
+}
+
+// ---- Textos del mail ------------------------------------------------------
+
+const COMO_RENOVAR = [
+  'Para renovarlo: generar un nuevo pedido de certificado (CSR), subirlo en ARCA',
+  '(Administrador de Relaciones de Clave Fiscal → Certificados Digitales), descargar',
+  'el .crt nuevo y reemplazar el archivo en la carpeta del servidor.',
+].join('\n')
+
+export function armarMailCert(aviso, { etiqueta, ruta }) {
+  const vence = fechaLegible(aviso.vence)
+
+  if (aviso.tipo === 'renovado') {
+    return {
+      asunto: `[Vencimientos Rivara] Certificado de ${etiqueta} renovado hasta el ${vence}`,
+      texto: [
+        `El certificado digital de ${etiqueta} fue reemplazado por uno nuevo.`,
+        '',
+        `Vencimiento anterior: ${fechaLegible(aviso.venceAnterior)}`,
+        `Vencimiento nuevo:    ${vence}`,
+        `Archivo:              ${ruta}`,
+        '',
+        'No hace falta hacer nada.',
+      ].join('\n'),
+    }
+  }
+
+  if (aviso.tipo === 'vencido') {
+    return {
+      asunto: `[Vencimientos Rivara] VENCIDO: el certificado de ${etiqueta} no sirve más`,
+      texto: [
+        `El certificado digital de ${etiqueta} venció el ${vence}.`,
+        '',
+        'ARCA ya no acepta ese certificado: la facturación electrónica y las',
+        'liquidaciones que lo usen están cortadas hasta que se reemplace.',
+        '',
+        `Días desde el vencimiento: ${Math.abs(aviso.dias)}`,
+        `Archivo:                   ${ruta}`,
+        '',
+        COMO_RENOVAR,
+        '',
+        'Este aviso se repite todos los días hasta que se reemplace el archivo.',
+      ].join('\n'),
+    }
+  }
+
+  const urgente = aviso.dias <= 7
+  return {
+    asunto: `[Vencimientos Rivara] ${urgente ? 'URGENTE: ' : ''}certificado de ${etiqueta} ${plazoTexto(aviso.dias)} (${vence})`,
+    texto: [
+      `El certificado digital de ${etiqueta} ${plazoTexto(aviso.dias)}.`,
+      '',
+      `Vencimiento:    ${vence}`,
+      `Días restantes: ${aviso.dias}`,
+      `Archivo:        ${ruta}`,
+      '',
+      'Un certificado vencido no tiene período de gracia: el mismo día que vence,',
+      'ARCA deja de aceptarlo y la facturación electrónica se corta.',
+      '',
+      COMO_RENOVAR,
+    ].join('\n'),
+  }
+}
+
+export function armarMailCertIlegible({ fallos, problemas }) {
+  return {
+    asunto: `[Vencimientos Rivara] No se pueden leer ${problemas.length === 1 ? 'un certificado' : 'los certificados'}`,
+    texto: [
+      'No se pudo leer el vencimiento de:',
+      '',
+      ...problemas.map((p) => `  · ${p.etiqueta} (${p.ruta}): ${p.error}`),
+      '',
+      `Intentos fallidos consecutivos: ${fallos}`,
+      '',
+      'Mientras no se puedan leer, nadie va a avisar si esos certificados vencen.',
+      'Revisar que el recurso de red esté accesible y que las credenciales del',
+      '.env sigan siendo válidas (una contraseña de red vencida da este error).',
+    ].join('\n'),
+  }
+}

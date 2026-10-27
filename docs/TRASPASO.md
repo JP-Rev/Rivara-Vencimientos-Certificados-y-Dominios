@@ -64,7 +64,7 @@ ser `up -d`.
 En esta app:
 
 ```bash
-cd /srv/vencimientos-nicar
+cd /srv/vencimientos
 docker compose exec vencimientos node src/cli.js --test-mail
 ```
 
@@ -89,7 +89,7 @@ la única red de seguridad.
 
 | Aplicación | Ruta en el servidor | Variable | Qué avisa |
 |---|---|---|---|
-| Vencimientos NIC.ar | `/srv/vencimientos-nicar` | `MAIL_PARA` | Vencimiento de dominios `.ar` |
+| Vencimientos NIC.ar | `/srv/vencimientos` | `MAIL_PARA` | Vencimiento de dominios `.ar` |
 | | | | |
 
 ## Qué pasa si nadie hace nada

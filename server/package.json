@@ -1,5 +1,5 @@
 {
-  "name": "vencimientos-nicar-server",
+  "name": "rivara-vencimientos-server",
   "private": true,
   "type": "module",
   "main": "src/index.js",

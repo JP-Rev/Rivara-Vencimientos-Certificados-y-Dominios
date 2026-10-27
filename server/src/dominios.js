@@ -2,9 +2,10 @@ import { db, leerAjuste, guardarAjuste } from './db.js'
 import { config } from './config.js'
 import { consultarWhois, parsearWhois, whoisHost } from './whoisAr.js'
 import {
-  armarMail, armarMailFallo, armarMailRecuperado, decidirAviso, diasEntre,
-  ETIQUETA_SEVERIDAD, fechaLegible, hoyLocal, plazoTexto, severidad, sumarDias,
+  armarMail, armarMailFallo, armarMailRecuperado, decidirAviso,
+  ETIQUETA_SEVERIDAD, severidad,
 } from './avisosDominios.js'
+import { diasEntre, fechaLegible, hoyLocal, plazoTexto, sumarDias } from './fechas.js'
 import { enviarMail, mailConfigurado } from './mailer.js'
 
 const CRUDO_MAX = 4000
@@ -292,41 +293,4 @@ async function avisarRecuperado(dominio) {
   } catch (e) {
     anotarAviso(dominio, 'recuperado', asunto, 0, e.message)
   }
-}
-
-// ---- Programacion diaria --------------------------------------------------
-
-const PASO_MS = 10 * 60 * 1000
-
-const horaLocal = () =>
-  Number(new Intl.DateTimeFormat('en-GB', {
-    timeZone: config.zona, hour: '2-digit', hour12: false,
-  }).format(new Date()))
-
-// Un loop propio en vez de cron dentro del contenedor: no hay que instalar
-// nada mas y el chequeo se dispara igual despues de un reinicio a media
-// manana, porque la condicion es "hoy todavia no se chequeo", no "son las 9".
-export function programar() {
-  const paso = () => {
-    try {
-      if (enCurso) return
-      if (leerAjuste('ultimo_chequeo_dia') === hoyLocal()) return
-      if (horaLocal() < config.hora) return
-      verificar({ motivo: 'automatico' }).catch((e) =>
-        console.error('[vencimientos] el chequeo diario fallo:', e.message))
-    } catch (e) {
-      console.error('[vencimientos] error programando el chequeo:', e.message)
-    }
-  }
-
-  // Un primer intento al minuto de arrancar y despues cada 10 minutos. El
-  // intervalo no mantiene el proceso vivo por si solo (unref) para que el
-  // contenedor pueda terminar limpio.
-  setTimeout(paso, 60_000).unref?.()
-  setInterval(paso, PASO_MS).unref?.()
-
-  console.log(
-    `[vencimientos] chequeo diario a partir de las ${String(config.hora).padStart(2, '0')}:00 ` +
-    `(${config.zona}) para ${config.dominios.join(', ')}`
-  )
 }

@@ -1,50 +1,9 @@
+import { diasEntre, fechaLegible, plazoTexto, sumarDias } from './fechas.js'
+
 // Decision de que avisar y con que texto. Todo lo de este archivo es puro
 // (entra la fecha de hoy y el estado guardado, sale un aviso o null) para que
 // los umbrales y el periodo de gracia se puedan probar sin red, sin base y sin
 // esperar un ano a que venza un dominio de verdad.
-
-export const ZONA = process.env.TZ || 'America/Argentina/Buenos_Aires'
-
-// 'YYYY-MM-DD' del dia de hoy en la zona de Argentina. Con `new Date()` crudo
-// el calculo de dias restantes se corre un dia cada vez que el contenedor
-// corre en UTC, que es lo normal si nadie definio TZ.
-export function hoyLocal(zona = ZONA, ahora = new Date()) {
-  const partes = new Intl.DateTimeFormat('en-CA', {
-    timeZone: zona, year: 'numeric', month: '2-digit', day: '2-digit',
-  }).format(ahora)
-  return partes // en-CA ya formatea como YYYY-MM-DD
-}
-
-const aUTC = (fecha) => {
-  const [a, m, d] = String(fecha).split('-').map(Number)
-  return Date.UTC(a, m - 1, d)
-}
-
-// Dias enteros entre dos fechas 'YYYY-MM-DD'. Se calcula en UTC a proposito:
-// asi un cambio de horario de verano no suma ni resta medio dia.
-export const diasEntre = (desde, hasta) =>
-  Math.round((aUTC(hasta) - aUTC(desde)) / 86_400_000)
-
-export const sumarDias = (fecha, dias) => {
-  const f = new Date(aUTC(fecha) + dias * 86_400_000)
-  return f.toISOString().slice(0, 10)
-}
-
-export const fechaLegible = (fecha) => {
-  if (!fecha) return 'desconocida'
-  const [a, m, d] = String(fecha).split('-')
-  return `${d}/${m}/${a}`
-}
-
-// Cuanto falta, en palabras. Se usa en el panel y en el asunto del mail.
-export function plazoTexto(dias) {
-  if (dias == null) return 'sin fecha'
-  if (dias === 0) return 'vence hoy'
-  if (dias === 1) return 'vence mañana'
-  if (dias > 0) return `vence en ${dias} días`
-  if (dias === -1) return 'venció ayer'
-  return `venció hace ${Math.abs(dias)} días`
-}
 
 // Clasificacion del estado de un dominio. Es lo que pinta el chip del panel y
 // lo que decide si la portada muestra el cartel.
@@ -111,14 +70,24 @@ export function decidirAviso({
   // Antes de vencer: se avisa en el umbral mas cercano que todavia no se
   // notifico. Si el servicio estuvo caido y se saltearon umbrales, sale un
   // solo mail (el del umbral que corresponde hoy) y no una rafaga.
+  const umbral = umbralPendiente({ dias, umbrales, umbralAvisado: previo.umbralAvisado })
+  return umbral == null ? null : { tipo: 'umbral', vence, dias, umbral }
+}
+
+/**
+ * El umbral que corresponde avisar hoy, o null si no hay ninguno nuevo.
+ *
+ * Se elige el umbral mas chico de los que todavia cubren los dias restantes.
+ * Si el servicio estuvo caido y se saltearon umbrales, sale uno solo —el que
+ * corresponde hoy— y no una rafaga de mails atrasados.
+ */
+export function umbralPendiente({ dias, umbrales, umbralAvisado }) {
   const candidatos = [...umbrales].filter((u) => u >= dias)
   if (!candidatos.length) return null
 
   const umbral = Math.min(...candidatos)
-  const yaAvisado = previo.umbralAvisado
-  if (yaAvisado != null && umbral >= yaAvisado) return null
-
-  return { tipo: 'umbral', vence, dias, umbral }
+  if (umbralAvisado != null && umbral >= umbralAvisado) return null
+  return umbral
 }
 
 // ---- Textos del mail ------------------------------------------------------
@@ -134,7 +103,7 @@ export function armarMail(aviso, { dominio, graciaDias = 45 }) {
 
   if (aviso.tipo === 'renovado') {
     return {
-      asunto: `[Vencimientos NIC.ar] ${dominio} renovado hasta el ${vence}`,
+      asunto: `[Vencimientos Rivara] ${dominio} renovado hasta el ${vence}`,
       texto: [
         `El dominio ${dominio} figura renovado en NIC Argentina.`,
         '',
@@ -148,7 +117,7 @@ export function armarMail(aviso, { dominio, graciaDias = 45 }) {
 
   if (aviso.tipo === 'liberado') {
     return {
-      asunto: `[Vencimientos NIC.ar] ATENCIÓN: ${dominio} pudo haberse liberado`,
+      asunto: `[Vencimientos Rivara] ATENCIÓN: ${dominio} pudo haberse liberado`,
       texto: [
         `El dominio ${dominio} pasó el período de gracia de ${graciaDias} días sin renovarse.`,
         '',
@@ -164,7 +133,7 @@ export function armarMail(aviso, { dominio, graciaDias = 45 }) {
 
   if (aviso.tipo === 'gracia') {
     return {
-      asunto: `[Vencimientos NIC.ar] URGENTE: ${dominio} venció — ${aviso.diasParaLiberarse} días para que se libere`,
+      asunto: `[Vencimientos Rivara] URGENTE: ${dominio} venció — ${aviso.diasParaLiberarse} días para que se libere`,
       texto: [
         `El dominio ${dominio} venció el ${vence} y está en el período de gracia.`,
         '',
@@ -184,7 +153,7 @@ export function armarMail(aviso, { dominio, graciaDias = 45 }) {
   // Umbral.
   const urgente = aviso.dias <= 3
   return {
-    asunto: `[Vencimientos NIC.ar] ${urgente ? 'URGENTE: ' : ''}${dominio} ${plazoTexto(aviso.dias)} (${vence})`,
+    asunto: `[Vencimientos Rivara] ${urgente ? 'URGENTE: ' : ''}${dominio} ${plazoTexto(aviso.dias)} (${vence})`,
     texto: [
       `El dominio ${dominio} ${plazoTexto(aviso.dias)}.`,
       '',
@@ -201,7 +170,7 @@ export function armarMail(aviso, { dominio, graciaDias = 45 }) {
 
 export function armarMailFallo({ dominios, fallos, detalle }) {
   return {
-    asunto: `[Vencimientos NIC.ar] El chequeo de vencimientos falla desde hace ${fallos} intentos`,
+    asunto: `[Vencimientos Rivara] El chequeo de vencimientos falla desde hace ${fallos} intentos`,
     texto: [
       `No se pudo consultar el vencimiento de: ${dominios.join(', ')}.`,
       '',
@@ -217,7 +186,7 @@ export function armarMailFallo({ dominios, fallos, detalle }) {
 
 export function armarMailRecuperado({ dominios }) {
   return {
-    asunto: '[Vencimientos NIC.ar] El chequeo de vencimientos volvió a funcionar',
+    asunto: '[Vencimientos Rivara] El chequeo de vencimientos volvió a funcionar',
     texto: [
       `Se pudo volver a consultar: ${dominios.join(', ')}.`,
       '',

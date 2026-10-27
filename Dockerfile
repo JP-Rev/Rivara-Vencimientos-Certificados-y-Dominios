@@ -21,6 +21,12 @@ RUN npm install --omit=dev
 FROM node:22-alpine
 WORKDIR /app
 ENV NODE_ENV=production
+
+# smbclient: con el se leen los .crt del recurso de red. Se usa el cliente y no
+# un montaje CIFS porque montar dentro del contenedor exige CAP_SYS_ADMIN, y no
+# vale la pena darle ese privilegio a una app que solo lee tres archivos.
+RUN apk add --no-cache samba-client
+
 COPY --from=deps /app/node_modules ./node_modules
 COPY server/package.json ./package.json
 COPY server/src ./src
