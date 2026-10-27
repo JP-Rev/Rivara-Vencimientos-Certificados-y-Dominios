@@ -1,0 +1,23 @@
+services:
+  vencimientos:
+    build: .
+    image: vencimientos-nicar:local
+    container_name: vencimientos-nicar
+    ports:
+      - "1007:80"
+    env_file: .env
+    environment:
+      # La zona horaria importa: los dias restantes y la hora del chequeo se
+      # calculan en hora local, no en UTC.
+      TZ: ${TZ:-America/Argentina/Buenos_Aires}
+    # El estado de los avisos ya enviados vive aca. Se puede borrar sin riesgo:
+    # se regenera leyendo el WHOIS, al costo de repetir un aviso ya mandado.
+    volumes:
+      - /storage/vencimientos-nicar:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:80/healthz"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

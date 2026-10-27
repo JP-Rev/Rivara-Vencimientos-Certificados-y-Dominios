@@ -1,0 +1,27 @@
+# Logs
+*.log
+npm-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.sw?
+
+# Base de datos local de desarrollo
+*.db
+*.db-shm
+*.db-wal
+data/
+
+# Secretos del despliegue. El .env NUNCA se commitea: lleva el JWT_SECRET y la
+# contrasena del SMTP. Va un .env.example con placeholders.
+.env
+.env.*
+!.env.example

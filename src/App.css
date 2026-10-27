@@ -1,0 +1,159 @@
+/* Disposicion propia de la app de dominios. Todo color, radio y sombra sale de
+   los tokens --rv-* de rivara-ui.css: nada de hex escritos a mano, o la proxima
+   vez que se retoque la paleta esta app queda desfasada. */
+
+.dm {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: max(18px, env(safe-area-inset-top)) 20px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.dm-suelta { padding: 32px 20px; color: var(--rv-texto-2); }
+
+/* ---- Barra superior ---- */
+
+.dm-barra {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  background: var(--rv-surface);
+  border-radius: var(--rv-r-lg);
+  box-shadow: var(--rv-sombra);
+}
+
+.dm-marca { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.dm-marca img { width: 40px; height: 40px; object-fit: contain; }
+.dm-marca-texto { display: flex; flex-direction: column; min-width: 0; }
+.dm-marca-texto strong { font-size: 20px; font-weight: 800; letter-spacing: -0.01em; }
+.dm-marca-texto small { font-size: 13px; color: var(--rv-texto-4); }
+
+.dm-barra-acciones { display: flex; align-items: center; gap: 10px; margin-left: auto; flex-wrap: wrap; }
+
+/* ---- Cartel de alerta ---- */
+
+/* Mismo tratamiento que el cartel de backups del portal: bordo, que el sistema
+   reserva para avisos y errores. */
+.dm-alerta {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  color: #fff;
+  background: var(--rv-bordo);
+  border-radius: var(--rv-r-lg);
+  box-shadow: 0 4px 14px rgba(127, 42, 36, 0.28);
+}
+
+.dm-alerta-disco { background: rgba(255, 255, 255, 0.16); color: #fff; }
+.dm-alerta-texto { flex: 1; min-width: 0; font-size: 14px; line-height: 1.45; }
+
+/* ---- Hero ---- */
+
+.dm-hero { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
+.dm-hero-texto { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 240px; }
+.dm-hero-texto strong { font-size: 19px; font-weight: 800; letter-spacing: -0.01em; }
+.dm-hero-texto small { font-size: 13px; opacity: 0.9; max-width: 56ch; line-height: 1.45; }
+
+.dm-hero-cifras { display: flex; gap: 26px; }
+.dm-hero-cifras > span { display: flex; flex-direction: column; }
+.dm-hero-cifras strong { font-size: 24px; font-weight: 800; }
+.dm-hero-cifras small { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.85; }
+
+/* ---- Cuerpo en dos columnas ---- */
+
+.dm-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+.dm-columna { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.dm-riel { display: flex; flex-direction: column; gap: 12px; }
+
+.dm-titulo h2 { margin: 6px 0 0; font-size: 22px; font-weight: 800; letter-spacing: -0.01em; }
+
+/* ---- Fila de dominio ---- */
+
+.dm-fila { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px; align-items: start; padding: 18px; }
+.dm-fila-texto { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.dm-nombre { font-size: 20px; font-weight: 800; letter-spacing: -0.01em; word-break: break-all; }
+.dm-plazo { font-size: 14px; font-weight: 600; color: var(--rv-texto-2); }
+.dm-estado { align-self: start; }
+
+/* Un filo de color a la izquierda: distingue de un vistazo cual mirar sin
+   depender solo del chip, que queda a la derecha. */
+.dm-fila--proximo { box-shadow: inset 4px 0 0 var(--rv-lima), var(--rv-sombra); }
+.dm-fila--critico,
+.dm-fila--gracia,
+.dm-fila--perdido { box-shadow: inset 4px 0 0 var(--rv-bordo), var(--rv-sombra); }
+.dm-fila--desconocido { box-shadow: inset 4px 0 0 var(--rv-tint-borde), var(--rv-sombra); }
+
+.dm-chip--alerta { background: #FBEDED; color: var(--rv-bordo); }
+
+.dm-nota-fila { margin: 4px 0 0; }
+
+.dm-datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 18px; margin: 4px 0 0; }
+.dm-datos--apiladas { grid-template-columns: 1fr; gap: 8px; }
+.dm-datos dt { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--rv-texto-4); }
+.dm-datos dd { margin: 2px 0 0; font-size: 14px; font-weight: 600; color: var(--rv-texto); word-break: break-word; }
+
+.dm-crudo { margin-top: 4px; }
+.dm-crudo summary { font-size: 13px; font-weight: 700; color: var(--rv-verde-osc); cursor: pointer; }
+.dm-crudo pre {
+  max-height: 260px;
+  overflow: auto;
+  margin: 8px 0 0;
+  padding: 12px;
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  background: var(--rv-bg);
+  border-radius: var(--rv-r-sm);
+}
+
+/* ---- Paneles del riel ---- */
+
+.dm-panel { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.dm-panel .rv-eyebrow { display: inline-flex; align-items: center; gap: 7px; }
+.dm-panel-texto { margin: 0; font-size: 14px; line-height: 1.5; color: var(--rv-texto-2); }
+.dm-panel code { font-size: 12px; padding: 1px 5px; background: var(--rv-bg); border-radius: 6px; }
+
+.dm-pasos { margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.6; color: var(--rv-texto-2); }
+.dm-pasos li { margin-bottom: 4px; }
+
+.dm-bitacora { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.dm-bitacora li { display: flex; gap: 9px; align-items: flex-start; }
+.dm-bitacora strong { display: block; font-size: 13px; font-weight: 700; line-height: 1.35; }
+.dm-bitacora small { display: block; margin-top: 2px; }
+
+.dm-punto { flex: none; width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; }
+.dm-punto--ok { background: var(--rv-lima); }
+.dm-punto--mal { background: var(--rv-bordo); }
+
+/* ---- Pantalla sin sesion ---- */
+
+.dm-centrado { min-height: 100dvh; justify-content: center; align-items: center; }
+.dm-sesion { max-width: 440px; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 32px; text-align: center; }
+.dm-sesion h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.01em; }
+.dm-sesion p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--rv-texto-2); }
+
+/* ---- Pantallas chicas ----
+   El riel pasa abajo, y la fila de dominio deja de ser grilla de tres columnas:
+   el chip de estado sube al lado del nombre en vez de caer donde el flex quiera
+   (sistema de diseno §7). */
+
+@media (max-width: 900px) {
+  .dm-cuerpo { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 620px) {
+  .dm { padding-inline: 14px; }
+  .dm-barra-acciones { margin-left: 0; width: 100%; }
+  .dm-barra-acciones .rv-btn { flex: 1; justify-content: center; }
+  .dm-hero-cifras { gap: 18px; }
+  .dm-fila { grid-template-columns: auto minmax(0, 1fr); }
+  .dm-disco { grid-row: span 2; }
+  .dm-estado { grid-column: 2; order: -1; justify-self: start; }
+  .dm-alerta { flex-wrap: wrap; }
+  .dm-alerta-texto { flex-basis: 100%; }
+}

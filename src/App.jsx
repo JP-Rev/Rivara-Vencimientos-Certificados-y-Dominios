@@ -1,0 +1,433 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import * as api from './api.js'
+import logo from './assets/logo-rivara.png'
+import { Icono } from './iconos.jsx'
+import './App.css'
+
+const DIAS = ['DOM', 'LUN', 'MAR', 'MIE', 'JUE', 'VIE', 'SAB']
+const MESES = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC']
+
+const fechaCorta = (f) =>
+  `${DIAS[f.getDay()]} ${String(f.getDate()).padStart(2, '0')} ${MESES[f.getMonth()]}`
+
+const fechaHora = (iso) => (iso ? new Date(iso).toLocaleString('es-AR') : 'nunca')
+
+// dd/mm/aaaa a partir de 'YYYY-MM-DD'. Sin pasar por Date para que no se corra
+// un dia segun el huso del navegador.
+const dmy = (fecha) => {
+  if (!fecha) return '—'
+  const [a, m, d] = fecha.split('-')
+  return `${d}/${m}/${a}`
+}
+
+// Que chip le toca a cada estado. El bordo es solo para aviso y error
+// (sistema de diseno §2), asi que "al dia" va en verde solido y lo demas
+// escala de tint a bordo.
+const CHIP = {
+  ok: 'rv-chip--solido',
+  proximo: 'rv-chip--tint',
+  critico: 'dm-chip--alerta',
+  gracia: 'dm-chip--alerta',
+  perdido: 'dm-chip--alerta',
+  desconocido: 'rv-chip--neutro',
+}
+
+const ICONO_ESTADO = {
+  ok: 'chequeo', proximo: 'reloj', critico: 'alerta',
+  gracia: 'alerta', perdido: 'alerta', desconocido: 'info',
+}
+
+// Los estados que ameritan el cartel rojo arriba de todo.
+const PREOCUPA = new Set(['critico', 'gracia', 'perdido'])
+
+export default function App() {
+  const [datos, setDatos] = useState(null)
+  const [error, setError] = useState('')
+  const [sinSesion, setSinSesion] = useState(false)
+  const [trabajando, setTrabajando] = useState('')
+  const [mensaje, setMensaje] = useState('')
+
+  const cargar = useCallback(async () => {
+    try {
+      setDatos(await api.estado())
+      setSinSesion(false)
+      setError('')
+    } catch (e) {
+      if (e.status === 401) setSinSesion(true)
+      else setError(e.message)
+    }
+  }, [])
+
+  useEffect(() => { cargar() }, [cargar])
+
+  const portalUrl = useMemo(() => {
+    const puerto = datos?.config?.portalPuerto ?? 1003
+    return `${window.location.protocol}//${window.location.hostname}:${puerto}/`
+  }, [datos])
+
+  if (sinSesion) return <SinSesion />
+  if (error && !datos) return <p className="rv-nota rv-nota--error dm-suelta">{error}</p>
+  if (!datos) return <p className="dm-suelta">Cargando…</p>
+
+  const { dominios, config, chequeo, usuario } = datos
+  const problemas = dominios.filter((d) => PREOCUPA.has(d.severidad))
+  const chequeoFallando = dominios.filter((d) => d.fallos > 0)
+
+  async function accion(clave, fn, exito) {
+    setTrabajando(clave)
+    setMensaje('')
+    setError('')
+    try {
+      await fn()
+      setMensaje(exito)
+      setTimeout(() => setMensaje(''), 6000)
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setTrabajando('')
+    }
+  }
+
+  return (
+    <div className="dm">
+      <header className="dm-barra">
+        <span className="dm-marca">
+          <img src={logo} alt="Rivara" />
+          <span className="dm-marca-texto">
+            <strong>Vencimientos NIC.ar</strong>
+            <small>Dominios .ar de Rivara</small>
+          </span>
+        </span>
+
+        <div className="dm-barra-acciones">
+          <span className="rv-chip rv-chip--neutro rv-num">{fechaCorta(new Date())}</span>
+          {usuario.esAdmin && (
+            <button
+              type="button"
+              className="rv-btn rv-btn--secundario"
+              disabled={Boolean(trabajando)}
+              onClick={() => accion('verificar', async () => {
+                const r = await api.verificar()
+                setDatos((previo) => ({ ...previo, ...r }))
+              }, 'Chequeo hecho: los datos de abajo salen del WHOIS de ahora.')}
+            >
+              <Icono clave="actualizar" tamano={17} />
+              {trabajando === 'verificar' ? 'Consultando…' : 'Verificar ahora'}
+            </button>
+          )}
+          <a className="rv-btn rv-btn--primario" href={portalUrl}>
+            <Icono clave="enlace" tamano={16} />Volver al portal
+          </a>
+        </div>
+      </header>
+
+      {error && <p className="rv-nota rv-nota--error" role="alert">{error}</p>}
+      {mensaje && <p className="rv-nota rv-nota--ok">{mensaje}</p>}
+
+      {problemas.length > 0 && (
+        <div className="dm-alerta">
+          <span className="rv-disco rv-disco--sm dm-alerta-disco">
+            <Icono clave="alerta" tamano={20} />
+          </span>
+          <span className="dm-alerta-texto">
+            <strong>
+              {problemas.length === 1
+                ? `${problemas[0].dominio} necesita atención.`
+                : `${problemas.length} dominios necesitan atención.`}
+            </strong>{' '}
+            {problemas.map((d) => `${d.dominio} ${d.plazo}`).join(' · ')}.
+            {' '}La renovación no es automática.
+          </span>
+        </div>
+      )}
+
+      {!config.mail.configurado && usuario.esAdmin && (
+        <p className="rv-nota rv-nota--error">
+          <strong>Los avisos por mail están apagados.</strong> Falta configurar SMTP_HOST,
+          MAIL_DESDE y MAIL_PARA en el <code>.env</code>. El panel sigue mostrando los
+          vencimientos, pero nadie va a recibir el aviso.
+        </p>
+      )}
+
+      {chequeoFallando.length > 0 && usuario.esAdmin && (
+        <p className="rv-nota rv-nota--error">
+          <strong>El chequeo está fallando.</strong>{' '}
+          {chequeoFallando.map((d) => `${d.dominio} (${d.fallos} intentos)`).join(', ')}.
+          {chequeoFallando[0].ultimoError ? ` Último error: ${chequeoFallando[0].ultimoError}.` : ''}
+          {' '}Mientras falle, las fechas de abajo pueden estar viejas.
+        </p>
+      )}
+
+      <section className="rv-hero dm-hero">
+        <span className="dm-hero-texto">
+          <strong>{dominios.length} {dominios.length === 1 ? 'dominio' : 'dominios'} bajo control</strong>
+          <small>
+            La fecha se relee del WHOIS de NIC en cada chequeo: no hay ninguna fecha
+            anotada a mano que pueda quedar desactualizada.
+          </small>
+        </span>
+        <span className="dm-hero-cifras">
+          <span>
+            <strong className="rv-num">{masProximo(dominios)}</strong>
+            <small>Próximo vencimiento</small>
+          </span>
+          <span>
+            <strong className="rv-num">{String(config.hora).padStart(2, '0')}:00</strong>
+            <small>Chequeo diario</small>
+          </span>
+        </span>
+      </section>
+
+      <div className="dm-cuerpo">
+        <main className="dm-columna">
+          <div className="dm-titulo"><h2>Estado de cada dominio</h2></div>
+          {dominios.map((d) => (
+            <Dominio dominio={d} key={d.dominio} esAdmin={usuario.esAdmin} graciaDias={config.graciaDias} />
+          ))}
+        </main>
+
+        <aside className="dm-riel">
+          <PanelMail
+            config={config}
+            chequeo={chequeo}
+            esAdmin={usuario.esAdmin}
+            trabajando={trabajando}
+            onProbar={() => accion('mail', async () => {
+              const r = await api.mailDePrueba()
+              return r
+            }, 'Mail de prueba enviado. Si no llega, revisá la casilla de spam y el log del servidor SMTP.')}
+          />
+          <PanelRenovacion />
+          {usuario.esAdmin && <PanelTraspaso config={config} />}
+          {usuario.esAdmin && <Bitacora />}
+        </aside>
+      </div>
+    </div>
+  )
+}
+
+// El dato que resume todo en un numero: cuanto falta para el primer
+// vencimiento. Un dominio vencido manda sobre uno que vence en 200 dias.
+function masProximo(dominios) {
+  const conFecha = dominios.filter((d) => d.dias != null)
+  if (!conFecha.length) return '—'
+  const dias = Math.min(...conFecha.map((d) => d.dias))
+  if (dias < 0) return 'vencido'
+  return `${dias} d`
+}
+
+function SinSesion() {
+  // No se dibuja un login propio: la sesion es la del portal y tener dos
+  // formas de autenticar es una de mas que mantener (sistema de diseno §10).
+  const portal = `${window.location.protocol}//${window.location.hostname}:1003/`
+  return (
+    <div className="dm dm-centrado">
+      <div className="rv-card dm-sesion">
+        <span className="rv-disco"><Icono clave="llave" tamano={24} /></span>
+        <h1>Iniciá sesión en el portal</h1>
+        <p>
+          Esta aplicación usa la misma sesión que el resto de la intranet. Entrá por el
+          portal y volvé a abrir Vencimientos NIC.ar.
+        </p>
+        <a className="rv-btn rv-btn--primario" href={portal}>Ir al portal</a>
+      </div>
+    </div>
+  )
+}
+
+function Dominio({ dominio: d, esAdmin, graciaDias }) {
+  return (
+    <article className={`rv-card dm-fila dm-fila--${d.severidad}`}>
+      <span className="rv-disco dm-disco">
+        <Icono clave="globo" tamano={24} />
+      </span>
+
+      <div className="dm-fila-texto">
+        <strong className="dm-nombre">{d.dominio}</strong>
+        <span className="dm-plazo">
+          {d.vence ? <>Vence el <strong>{dmy(d.vence)}</strong> — {d.plazo}</> : 'Sin fecha de vencimiento en el WHOIS'}
+        </span>
+
+        <dl className="dm-datos">
+          <div>
+            <dt>Se puede renovar desde</dt>
+            <dd className="rv-num">{dmy(d.abreRenovacion)}</dd>
+          </div>
+          <div>
+            <dt>Último día para no perderlo</dt>
+            <dd className="rv-num">{dmy(d.finGracia)}</dd>
+          </div>
+          <div>
+            <dt>Verificado</dt>
+            <dd>{fechaHora(d.verificadoEn)}</dd>
+          </div>
+          <div>
+            <dt>Servidores DNS</dt>
+            <dd>{d.nameservers.length ? d.nameservers.join(' · ') : '—'}</dd>
+          </div>
+        </dl>
+
+        {d.severidad === 'gracia' && (
+          <p className="rv-nota rv-nota--error dm-nota-fila">
+            Está vencido y en período de gracia: el dominio queda <strong>sin DNS</strong>,
+            así que la web y el correo que dependan de él no funcionan. Se libera el{' '}
+            {dmy(d.finGracia)} ({graciaDias} días después del vencimiento).
+          </p>
+        )}
+        {d.severidad === 'perdido' && (
+          <p className="rv-nota rv-nota--error dm-nota-fila">
+            Pasó el período de gracia sin renovarse: NIC pudo haberlo liberado y
+            cualquiera puede registrarlo.
+          </p>
+        )}
+        {!d.vence && esAdmin && d.whoisCrudo && (
+          <details className="dm-crudo">
+            <summary>Ver la respuesta del WHOIS</summary>
+            <p className="rv-meta">
+              No se encontró el campo de vencimiento. Puede que NIC haya cambiado el
+              nombre del campo: con esta respuesta se ajusta el parser.
+            </p>
+            <pre>{d.whoisCrudo}</pre>
+          </details>
+        )}
+      </div>
+
+      <span className={`rv-chip ${CHIP[d.severidad]} dm-estado`}>
+        <Icono clave={ICONO_ESTADO[d.severidad]} tamano={15} />
+        {d.etiqueta}
+      </span>
+    </article>
+  )
+}
+
+function PanelMail({ config, chequeo, esAdmin, trabajando, onProbar }) {
+  return (
+    <div className="rv-card dm-panel">
+      <span className="rv-eyebrow"><Icono clave="sobre" tamano={16} /> Avisos por mail</span>
+
+      {config.mail.configurado
+        ? <p className="dm-panel-texto">Activos.</p>
+        : <p className="dm-panel-texto">Sin configurar: no se envía ningún aviso.</p>}
+
+      {esAdmin && (
+        <dl className="dm-datos dm-datos--apiladas">
+          <div>
+            <dt>Avisa a</dt>
+            <dd>{config.mail.para.length ? config.mail.para.join(', ') : '—'}</dd>
+          </div>
+          <div>
+            <dt>Desde</dt>
+            <dd>{config.mail.desde ?? '—'}</dd>
+          </div>
+          <div>
+            <dt>Servidor</dt>
+            <dd>{config.mail.host ? `${config.mail.host}:${config.mail.puerto} (${config.mail.seguridad})` : '—'}</dd>
+          </div>
+          <div>
+            <dt>Días de aviso</dt>
+            <dd className="rv-num">{config.umbrales.join(' · ')} — y todos los días si vence</dd>
+          </div>
+          <div>
+            <dt>Último chequeo</dt>
+            <dd>{fechaHora(chequeo.ultimo)}</dd>
+          </div>
+          <div>
+            <dt>Servidor WHOIS</dt>
+            <dd>{chequeo.whois}</dd>
+          </div>
+        </dl>
+      )}
+
+      {esAdmin && config.mail.configurado && (
+        <button
+          type="button"
+          className="rv-btn rv-btn--secundario"
+          disabled={Boolean(trabajando)}
+          onClick={onProbar}
+        >
+          {trabajando === 'mail' ? 'Enviando…' : 'Enviar mail de prueba'}
+        </button>
+      )}
+    </div>
+  )
+}
+
+function PanelRenovacion() {
+  return (
+    <div className="rv-card dm-panel">
+      <span className="rv-eyebrow"><Icono clave="documento" tamano={16} /> Cómo se renueva</span>
+      <ol className="dm-pasos">
+        <li>Entrar a <strong>TAD</strong> (tramitesadistancia.gob.ar) con CUIT y Clave Fiscal.</li>
+        <li>Buscar el trámite de renovación de dominios de NIC Argentina.</li>
+        <li>Pagar el trámite y esperar la acreditación (puede tardar hasta 1 hora).</li>
+        <li>Volver acá y usar <strong>Verificar ahora</strong> para confirmar la fecha nueva.</li>
+      </ol>
+      <p className="rv-meta">
+        La ventana va desde 30 días antes del vencimiento hasta 45 días después. Vencido,
+        el dominio queda sin DNS hasta que se acredite el pago.
+      </p>
+    </div>
+  )
+}
+
+// Solo administradores: es la instruccion para que los avisos no queden
+// apuntando a alguien que ya no esta en la empresa.
+function PanelTraspaso({ config }) {
+  return (
+    <div className="rv-card dm-panel">
+      <span className="rv-eyebrow"><Icono clave="personas" tamano={16} /> Traspaso de alertas</span>
+      <p className="dm-panel-texto">
+        Hoy los avisos van a <strong>{config.mail.para.join(', ') || 'nadie'}</strong>.
+        Si esa persona deja la empresa, hay que cambiar el destinatario o los
+        vencimientos van a avisar a una casilla que nadie lee.
+      </p>
+      <ol className="dm-pasos">
+        <li>En el servidor: <code>cd /opt/vencimientos-nicar</code></li>
+        <li>Editar el <code>.env</code> y cambiar <code>MAIL_PARA</code>.</li>
+        <li><code>docker compose up -d</code> para que tome el valor nuevo.</li>
+        <li>Volver acá y usar <strong>Enviar mail de prueba</strong> para confirmar.</li>
+      </ol>
+      <p className="rv-meta">
+        La misma dirección aparece en el <code>.env</code> de otras apps. Para encontrarlas
+        todas: <code>grep -rl "jreale@rivara.com.ar" /opt/*/.env</code>. El procedimiento
+        completo está en <code>docs/TRASPASO.md</code> del repositorio.
+      </p>
+    </div>
+  )
+}
+
+function Bitacora() {
+  const [avisos, setAvisos] = useState(null)
+
+  useEffect(() => {
+    api.avisos().then((r) => setAvisos(r.avisos)).catch(() => setAvisos([]))
+  }, [])
+
+  if (!avisos) return null
+
+  return (
+    <div className="rv-card dm-panel">
+      <span className="rv-eyebrow"><Icono clave="reloj" tamano={16} /> Últimos avisos</span>
+      {avisos.length === 0 ? (
+        <p className="dm-panel-texto">
+          Todavía no se envió ningún aviso. Mientras todo esté al día, eso es lo esperado.
+        </p>
+      ) : (
+        <ul className="dm-bitacora">
+          {avisos.map((a, i) => (
+            <li key={`${a.creado_en}-${i}`}>
+              <span className={a.enviado ? 'dm-punto dm-punto--ok' : 'dm-punto dm-punto--mal'} />
+              <span>
+                <strong>{a.asunto}</strong>
+                <small className="rv-meta">
+                  {fechaHora(a.creado_en)}
+                  {a.enviado ? '' : ` · NO SE ENVIÓ${a.detalle ? `: ${a.detalle}` : ''}`}
+                </small>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
