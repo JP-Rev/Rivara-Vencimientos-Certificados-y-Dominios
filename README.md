@@ -44,7 +44,7 @@ Lo caro no es el trámite, es no enterarse:
 ```bash
 # 1. Clonar en el servidor
 cd /opt
-git clone git@github.com:JP-Rev/Vencimientos-NICar.git vencimientos-nicar
+git clone https://github.com/JP-Rev/Rivara-Vencimientos-NICar.git vencimientos-nicar
 cd vencimientos-nicar
 
 # 2. Configurar
