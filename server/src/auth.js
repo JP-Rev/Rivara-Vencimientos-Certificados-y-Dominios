@@ -4,7 +4,7 @@ import { config } from './config.js'
 // Esta app NO tiene usuarios propios: usa la sesion del portal. Es la misma
 // cookie rivara_he firmada con el mismo JWT_SECRET (sistema de diseno §10).
 // Por RFC 6265 las cookies no estan aisladas por puerto, asi que la que el
-// portal setea en :1003 llega igual a :1007.
+// portal setea en :1003 llega igual a :1011.
 export const AUTH_COOKIE = 'rivara_he'
 
 if (!config.jwtSecret) {
