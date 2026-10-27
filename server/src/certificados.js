@@ -36,15 +36,18 @@ function archivoCredenciales() {
   return destino
 }
 
+// Se prefiere la IP sobre el nombre: el contenedor no resuelve NetBIOS.
+export const smbHost = () => config.smb.ip || config.smb.servidor
+
 export const smbConfigurado = () =>
-  Boolean(config.smb.servidor && config.smb.recurso && config.smb.usuario)
+  Boolean(smbHost() && config.smb.recurso && config.smb.usuario)
 
 // Trae el .crt del recurso de red a un archivo temporal y devuelve su
 // contenido. Se usa smbclient y no un montaje del sistema para que el
 // contenedor no necesite privilegios (montar CIFS pide CAP_SYS_ADMIN).
 async function leerDeRed(ruta) {
   if (!smbConfigurado()) {
-    throw new Error('faltan SMB_SERVIDOR, SMB_RECURSO o SMB_USUARIO en el .env')
+    throw new Error('faltan SMB_IP (o SMB_SERVIDOR), SMB_RECURSO o SMB_USUARIO en el .env')
   }
 
   const destino = path.join(os.tmpdir(), `cert-${crypto.randomUUID()}.crt`)
@@ -53,7 +56,7 @@ async function leerDeRed(ruta) {
 
   try {
     await correr('smbclient', [
-      `//${config.smb.servidor}/${config.smb.recurso}`,
+      `//${smbHost()}/${config.smb.recurso}`,
       '-A', archivoCredenciales(),
       '-c', `get "${remoto}" "${destino}"`,
     ], { timeout: 20_000 })
@@ -65,9 +68,49 @@ async function leerDeRed(ruta) {
     }
     // smbclient escribe el motivo real en la salida estandar, no en stderr.
     const detalle = `${e.stdout ?? ''}${e.stderr ?? ''}`.trim().split('\n').pop() || e.message
-    throw new Error(detalle)
+    throw new Error(explicar(detalle))
   } finally {
     fs.rmSync(destino, { force: true })
+  }
+}
+
+// Los errores de smbclient son crudos y siempre significan lo mismo. Vale la
+// pena traducirlos: el que lee esto en el panel a las 9 de la manana no tiene
+// por que saber que es un NT_STATUS.
+function explicar(detalle) {
+  if (/Connection to .* failed|NT_STATUS_UNSUCCESSFUL|Unable to resolve|No se puede resolver|NT_STATUS_HOST_UNREACHABLE/i.test(detalle)) {
+    return `${detalle} — no se llega al servidor. Si SMB_SERVIDOR es un nombre, probá con SMB_IP: el contenedor no resuelve nombres de red de Windows.`
+  }
+  if (/NT_STATUS_LOGON_FAILURE/i.test(detalle)) {
+    return `${detalle} — usuario o contraseña incorrectos (revisá SMB_USUARIO, SMB_PASSWORD y SMB_DOMINIO).`
+  }
+  if (/NT_STATUS_BAD_NETWORK_NAME/i.test(detalle)) {
+    return `${detalle} — el recurso compartido no existe con ese nombre (revisá SMB_RECURSO).`
+  }
+  if (/NT_STATUS_ACCESS_DENIED/i.test(detalle)) {
+    return `${detalle} — el usuario no tiene permiso de lectura sobre esa carpeta.`
+  }
+  if (/NT_STATUS_OBJECT_(NAME|PATH)_NOT_FOUND/i.test(detalle)) {
+    return `${detalle} — la ruta del archivo no existe dentro del recurso (revisá CERTIFICADOS).`
+  }
+  return detalle
+}
+
+// Lista el contenido de una carpeta del recurso. Es para diagnosticar desde el
+// CLI cuando la ruta no coincide: los nombres de carpeta de la red tienen
+// espacios y mayusculas que no siempre son los que uno recuerda.
+export async function listarRed(carpeta = '') {
+  if (!smbConfigurado()) throw new Error('faltan credenciales de red en el .env')
+  const remoto = carpeta.replace(/\//g, '\\')
+  try {
+    const { stdout } = await correr('smbclient', [
+      `//${smbHost()}/${config.smb.recurso}`,
+      '-A', archivoCredenciales(),
+      '-c', `ls "${remoto}\\*"`,
+    ], { timeout: 20_000 })
+    return stdout
+  } catch (e) {
+    throw new Error(explicar(`${e.stdout ?? ''}${e.stderr ?? ''}`.trim() || e.message))
   }
 }
 

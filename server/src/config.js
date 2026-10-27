@@ -85,6 +85,10 @@ export const config = {
   // alguna ruta NO es absoluta.
   smb: {
     servidor: process.env.SMB_SERVIDOR || '',
+    // El contenedor NO resuelve nombres NetBIOS por broadcast: \\server no
+    // existe para el. Con la IP anda; es el mismo problema que ya habia
+    // aparecido en Tramites del Registro Automotor (guia-apps.md §5).
+    ip: process.env.SMB_IP || '',
     recurso: process.env.SMB_RECURSO || '',
     usuario: process.env.SMB_USUARIO || '',
     password: process.env.SMB_PASSWORD || '',
@@ -122,8 +126,9 @@ export const configPublica = () => ({
   smb: {
     // La contrasena no sale de aca nunca, ni enmascarada.
     origen: config.smb.servidor ? `\\\\${config.smb.servidor}\\${config.smb.recurso}` : null,
+    host: config.smb.ip || config.smb.servidor || null,
     usuario: config.smb.usuario || null,
-    configurado: Boolean(config.smb.servidor && config.smb.recurso && config.smb.usuario),
+    configurado: Boolean((config.smb.ip || config.smb.servidor) && config.smb.recurso && config.smb.usuario),
   },
   graciaDias: config.graciaDias,
   hora: config.hora,

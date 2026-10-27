@@ -7,6 +7,7 @@
 //   docker compose exec dominios node src/cli.js --test-mail
 //   docker compose exec vencimientos node src/cli.js --whois rivara.com.ar
 //   docker compose exec vencimientos node src/cli.js --cert "Algoritmo/.../certificado.crt"
+//   docker compose exec vencimientos node src/cli.js --ls "Algoritmo"
 //
 // --whois imprime la respuesta tal como la manda NIC: es la forma de confirmar
 // el formato real y de diagnosticar si algun dia cambia el nombre del campo.
@@ -14,7 +15,7 @@
 import { config, configPublica } from './config.js'
 import { migrate } from './db.js'
 import { estado } from './dominios.js'
-import { estadoCertificados, leerCertificado } from './certificados.js'
+import { estadoCertificados, leerCertificado, listarRed } from './certificados.js'
 import { verificarTodo } from './programador.js'
 import { mailDePrueba } from './mailer.js'
 import { consultarWhois, parsearWhois } from './whoisAr.js'
@@ -30,6 +31,12 @@ async function main() {
     console.log('--- interpretado ---')
     const { crudo, ...resto } = parsearWhois(respuesta)
     console.log(resto)
+    return
+  }
+
+  if (tiene('--ls')) {
+    const carpeta = args[args.indexOf('--ls') + 1] ?? ''
+    console.log(await listarRed(carpeta))
     return
   }
 

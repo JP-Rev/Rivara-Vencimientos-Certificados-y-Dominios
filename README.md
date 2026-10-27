@@ -98,6 +98,9 @@ docker compose exec vencimientos node src/cli.js --dry-run
 # ¿Se puede leer un certificado del recurso de red?
 docker compose exec vencimientos node src/cli.js --cert "Algoritmo/Factura Electronica/certificado.crt"
 
+# ¿Qué hay en una carpeta del recurso? (para cuando la ruta no coincide)
+docker compose exec vencimientos node src/cli.js --ls "Algoritmo"
+
 # ¿El SMTP funciona?
 docker compose exec vencimientos node src/cli.js --test-mail
 
@@ -107,6 +110,11 @@ docker compose exec vencimientos node src/cli.js --once
 # Estado completo en JSON
 docker compose exec vencimientos node src/cli.js --estado
 ```
+
+Los errores de `smbclient` vienen traducidos: `NT_STATUS_LOGON_FAILURE` dice
+que revises usuario y contraseña, `NT_STATUS_BAD_NETWORK_NAME` que el recurso
+está mal escrito, `NT_STATUS_ACCESS_DENIED` que faltan permisos, y un fallo de
+conexión recuerda que probablemente falte `SMB_IP`.
 
 Si `--whois` no contesta, lo primero que hay que mirar es que el servidor tenga
 salida al **puerto 43** (no es HTTP; un proxy o un firewall que solo deja pasar
@@ -128,7 +136,8 @@ Todas en `.env` (ver `.env.example`). El `.env` **nunca** se commitea.
 | `CERTIFICADOS` | los tres de SoftCereal | `Etiqueta=ruta`, separados por `;`. Vacío desactiva esta parte. |
 | `CERTIFICADOS_UMBRALES` | `60,30,15,7,3,1,0` | Días restantes en los que avisa. |
 | `CERTIFICADOS_FALLOS_PARA_AVISAR` | `2` | Fallos de lectura seguidos antes de avisar que no llega al archivo. |
-| `SMB_SERVIDOR` / `SMB_RECURSO` | `server` / `d` | El recurso compartido: `\\server\d`. |
+| `SMB_IP` | `192.168.0.20` | **Casi siempre necesaria**: el contenedor no resuelve nombres NetBIOS, así que `server` a secas no existe para él. |
+| `SMB_SERVIDOR` / `SMB_RECURSO` | `server` / `d` | El recurso compartido: `\\server\d`. Si hay `SMB_IP`, manda la IP. |
 | `SMB_USUARIO` / `SMB_PASSWORD` | — | Credenciales de red. **Usar una cuenta dedicada de solo lectura** (ver abajo). |
 | `SMB_DOMINIO` | — | Dominio Windows, si hace falta. |
 | `SMTP_HOST` / `SMTP_PUERTO` | — / `587` | Servidor de correo. |
