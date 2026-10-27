@@ -146,11 +146,15 @@ export function armarMailCert(aviso, { etiqueta, ruta }) {
 }
 
 export function armarMailCertIlegible({ fallos, problemas }) {
+  const titulo = problemas.length === 1
+    ? `No se puede leer el certificado de ${problemas[0].etiqueta}`
+    : `No se pueden leer ${problemas.length} certificados`
+
   return {
-    asunto: `[Vencimientos Rivara] No se pueden leer ${problemas.length === 1 ? 'un certificado' : 'los certificados'}`,
+    asunto: `[Vencimientos Rivara] ${titulo}`,
     html: maqueta({
       tono: 'alerta',
-      titulo: 'No se pueden leer los certificados',
+      titulo,
       intro: 'El chequeo no pudo abrir el archivo en el recurso de red.',
       datos: [
         ...problemas.map((p) => ({ etiqueta: p.etiqueta, valor: p.error })),
