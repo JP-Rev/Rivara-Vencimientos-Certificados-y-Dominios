@@ -4,7 +4,7 @@ services:
     image: vencimientos-nicar:local
     container_name: vencimientos-nicar
     ports:
-      - "1007:80"
+      - "1011:80"
     env_file: .env
     environment:
       # La zona horaria importa: los dias restantes y la hora del chequeo se

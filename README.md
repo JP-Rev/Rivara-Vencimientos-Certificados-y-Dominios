@@ -56,11 +56,11 @@ docker compose up -d --build
 
 # 4. Verificar que arrancó
 docker compose logs -f
-curl -s http://localhost:1007/healthz
+curl -s http://localhost:1011/healthz
 ```
 
 Después, en el portal (Administración → Aplicativos), dar de alta un aplicativo
-con **puerto 1007** para que aparezca como tarjeta.
+con **puerto 1011** para que aparezca como tarjeta.
 
 ### Comprobar que todo anda, en orden
 
@@ -136,7 +136,7 @@ administradores).
 ```bash
 npm install && (cd server && npm install)
 
-# Back (puerto 1007)
+# Back (puerto 1011)
 cd server && JWT_SECRET=... DATA_DIR=../data npm run dev
 
 # Front (puerto 5173, con proxy a /api)
