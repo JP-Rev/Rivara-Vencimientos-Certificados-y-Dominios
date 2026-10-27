@@ -121,7 +121,7 @@
   color: var(--rv-texto-4);
 }
 .dm-vence-fecha {
-  font-size: 26px;
+  font-size: 30px;
   font-weight: 800;
   letter-spacing: -0.02em;
   line-height: 1.05;
@@ -271,7 +271,6 @@
   .dm-fila-detalle { padding: 0 14px 14px; }
   .dm-estado { grid-column: 2; order: -1; justify-self: start; }
   .dm-panel-flecha { order: -1; }
-  .dm-vence-fecha { font-size: 23px; }
   .dm-alerta { flex-wrap: wrap; }
   .dm-alerta-texto { flex-basis: 100%; }
   .dm-alerta-link { flex-basis: 100%; }
