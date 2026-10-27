@@ -76,10 +76,43 @@
 
 /* ---- Fila de dominio ---- */
 
-.dm-fila { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px; align-items: start; padding: 18px; }
-.dm-fila-texto { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.dm-nombre { font-size: 20px; font-weight: 800; letter-spacing: -0.01em; word-break: break-all; }
-.dm-vence { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin: 2px 0 2px; }
+.dm-fila { padding: 0; }
+
+/* La cabecera es lo unico que se ve con la fila cerrada: disco, nombre con la
+   fecha, chip de estado y la flecha. El marcador propio del navegador se saca
+   porque dibuja un triangulo que no es del sistema. */
+.dm-fila-cabecera {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 8px 16px;
+  align-items: center;
+  padding: 14px 18px;
+  cursor: pointer;
+  list-style: none;
+  border-radius: var(--rv-r-lg);
+}
+
+.dm-fila-cabecera::-webkit-details-marker { display: none; }
+.dm-fila-cabecera:hover { background: var(--rv-tint); }
+.dm-fila-cabecera:focus-visible { outline: 2px solid var(--rv-verde); outline-offset: -2px; }
+.dm-fila[open] .dm-fila-cabecera { border-radius: var(--rv-r-lg) var(--rv-r-lg) 0 0; }
+.dm-fila[open] .dm-panel-flecha { transform: rotate(180deg); }
+
+.dm-fila-detalle { display: flex; flex-direction: column; gap: 10px; padding: 0 18px 16px; }
+
+/* El aviso de algo vencido ocupa la fila completa debajo del resumen: se ve
+   con la tarjeta cerrada, que es cuando hace falta. */
+.dm-fila-aviso {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--rv-bordo);
+}
+
+.dm-fila-texto { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.dm-nombre { font-size: 17px; font-weight: 800; letter-spacing: -0.01em; word-break: break-all; }
+.dm-vence { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
 .dm-vence-etiqueta {
   font-size: 11px;
   font-weight: 700;
@@ -88,7 +121,7 @@
   color: var(--rv-texto-4);
 }
 .dm-vence-fecha {
-  font-size: 30px;
+  font-size: 26px;
   font-weight: 800;
   letter-spacing: -0.02em;
   line-height: 1.05;
@@ -105,7 +138,7 @@
 .dm-fila--perdido .dm-vence-plazo { color: var(--rv-bordo); }
 
 .dm-vence--sin .dm-vence-fecha { font-size: 22px; color: var(--rv-texto-3); }
-.dm-estado { align-self: start; }
+.dm-estado { align-self: center; }
 
 /* Un filo de color a la izquierda: distingue de un vistazo cual mirar sin
    depender solo del chip, que queda a la derecha. */
@@ -234,9 +267,11 @@
   .dm-barra-acciones { margin-left: 0; width: 100%; }
   .dm-barra-acciones .rv-btn { flex: 1; justify-content: center; }
   .dm-hero-cifras { gap: 18px; }
-  .dm-fila { grid-template-columns: auto minmax(0, 1fr); }
-  .dm-disco { grid-row: span 2; }
+  .dm-fila-cabecera { grid-template-columns: auto minmax(0, 1fr) auto; padding: 12px 14px; }
+  .dm-fila-detalle { padding: 0 14px 14px; }
   .dm-estado { grid-column: 2; order: -1; justify-self: start; }
+  .dm-panel-flecha { order: -1; }
+  .dm-vence-fecha { font-size: 23px; }
   .dm-alerta { flex-wrap: wrap; }
   .dm-alerta-texto { flex-basis: 100%; }
   .dm-alerta-link { flex-basis: 100%; }

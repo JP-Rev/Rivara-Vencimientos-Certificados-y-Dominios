@@ -272,80 +272,111 @@ function SinSesion() {
   )
 }
 
-function Dominio({ dominio: d, esAdmin, graciaDias }) {
+// Una fila es un desplegable: cerrada muestra lo unico que se mira todos los
+// dias —nombre, fecha y estado— y abierta el resto. Asi los dominios y los
+// certificados entran juntos en la primera pantalla, sin scrollear.
+function Fila({ severidad, icono, nombre, vence, plazo, etiquetaEstado, aviso, children }) {
   return (
-    <article className={`rv-card dm-fila dm-fila--${d.severidad}`}>
-      <span className="rv-disco dm-disco">
-        <Icono clave="globo" tamano={24} />
-      </span>
+    <details className={`rv-card dm-fila dm-fila--${severidad}`}>
+      <summary className="dm-fila-cabecera">
+        <span className="rv-disco dm-disco"><Icono clave={icono} tamano={24} /></span>
 
-      <div className="dm-fila-texto">
-        <strong className="dm-nombre">{d.dominio}</strong>
+        <span className="dm-fila-texto">
+          <strong className="dm-nombre">{nombre}</strong>
+          {vence ? (
+            <span className="dm-vence">
+              <span className="dm-vence-etiqueta">Vence el</span>
+              <span className="dm-vence-fecha rv-num">{dmy(vence)}</span>
+              <span className="dm-vence-plazo">{plazo}</span>
+            </span>
+          ) : (
+            <span className="dm-vence dm-vence--sin">
+              <span className="dm-vence-fecha">Sin fecha</span>
+            </span>
+          )}
+        </span>
 
-        {/* La fecha es el dato por el que existe la pantalla: va grande y con el
-            color del estado, para que se lea de un vistazo y desde lejos. */}
-        {d.vence ? (
-          <div className="dm-vence">
-            <span className="dm-vence-etiqueta">Vence el</span>
-            <span className="dm-vence-fecha rv-num">{dmy(d.vence)}</span>
-            <span className="dm-vence-plazo">{d.plazo}</span>
-          </div>
-        ) : (
-          <div className="dm-vence dm-vence--sin">
-            <span className="dm-vence-fecha">Sin fecha</span>
-            <span className="dm-vence-plazo">El WHOIS no devolvió el vencimiento</span>
+        <span className={`rv-chip ${CHIP[severidad]} dm-estado`}>
+          <Icono clave={ICONO_ESTADO[severidad]} tamano={15} />
+          {etiquetaEstado}
+        </span>
+
+        <span className="dm-panel-flecha" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </span>
+
+        {/* El aviso de algo vencido queda a la vista aunque la fila este
+            cerrada: es justo lo que no se puede pasar por alto. */}
+        {aviso && <span className="dm-fila-aviso">{aviso}</span>}
+      </summary>
+
+      <div className="dm-fila-detalle">{children}</div>
+    </details>
+  )
+}
+
+function Dominio({ dominio: d, esAdmin, graciaDias }) {
+  const aviso = d.severidad === 'gracia'
+    ? <>Está <strong>vencido</strong> y sin DNS: la web y el correo que dependan de él no funcionan. Se libera el {dmy(d.finGracia)}.</>
+    : d.severidad === 'perdido'
+      ? <>Pasó el período de gracia: NIC pudo haberlo liberado y cualquiera puede registrarlo.</>
+      : null
+
+  return (
+    <Fila
+      severidad={d.severidad}
+      icono="globo"
+      nombre={d.dominio}
+      vence={d.vence}
+      plazo={d.plazo}
+      etiquetaEstado={d.etiqueta}
+      aviso={aviso}
+    >
+      <dl className="dm-datos">
+        <div>
+          <dt>Se puede renovar desde</dt>
+          <dd className="rv-num">{dmy(d.abreRenovacion)}</dd>
+        </div>
+        <div>
+          <dt>Último día para no perderlo</dt>
+          <dd className="rv-num">{dmy(d.finGracia)}</dd>
+        </div>
+        <div>
+          <dt>Verificado</dt>
+          <dd>{fechaHora(d.verificadoEn)}</dd>
+        </div>
+        <div>
+          <dt>Servidores DNS</dt>
+          <dd>{d.nameservers.length ? d.nameservers.join(' · ') : '—'}</dd>
+        </div>
+        {esAdmin && d.registrante && (
+          <div>
+            <dt>Titular (CUIT)</dt>
+            <dd className="rv-num">{d.registrante}</dd>
           </div>
         )}
+      </dl>
 
-        <dl className="dm-datos">
-          <div>
-            <dt>Se puede renovar desde</dt>
-            <dd className="rv-num">{dmy(d.abreRenovacion)}</dd>
-          </div>
-          <div>
-            <dt>Último día para no perderlo</dt>
-            <dd className="rv-num">{dmy(d.finGracia)}</dd>
-          </div>
-          <div>
-            <dt>Verificado</dt>
-            <dd>{fechaHora(d.verificadoEn)}</dd>
-          </div>
-          <div>
-            <dt>Servidores DNS</dt>
-            <dd>{d.nameservers.length ? d.nameservers.join(' · ') : '—'}</dd>
-          </div>
-        </dl>
-
-        {d.severidad === 'gracia' && (
-          <p className="rv-nota rv-nota--error dm-nota-fila">
-            Está vencido y en período de gracia: el dominio queda <strong>sin DNS</strong>,
-            así que la web y el correo que dependan de él no funcionan. Se libera el{' '}
-            {dmy(d.finGracia)} ({graciaDias} días después del vencimiento).
+      {d.severidad === 'gracia' && (
+        <p className="rv-nota rv-nota--error dm-nota-fila">
+          Se libera el {dmy(d.finGracia)}, {graciaDias} días después del vencimiento,
+          y a partir de ahí cualquiera puede registrarlo.
+        </p>
+      )}
+      {!d.vence && esAdmin && d.whoisCrudo && (
+        <details className="dm-crudo">
+          <summary>Ver la respuesta del WHOIS</summary>
+          <p className="rv-meta">
+            No se encontró el campo de vencimiento. Puede que NIC haya cambiado el
+            nombre del campo: con esta respuesta se ajusta el parser.
           </p>
-        )}
-        {d.severidad === 'perdido' && (
-          <p className="rv-nota rv-nota--error dm-nota-fila">
-            Pasó el período de gracia sin renovarse: NIC pudo haberlo liberado y
-            cualquiera puede registrarlo.
-          </p>
-        )}
-        {!d.vence && esAdmin && d.whoisCrudo && (
-          <details className="dm-crudo">
-            <summary>Ver la respuesta del WHOIS</summary>
-            <p className="rv-meta">
-              No se encontró el campo de vencimiento. Puede que NIC haya cambiado el
-              nombre del campo: con esta respuesta se ajusta el parser.
-            </p>
-            <pre>{d.whoisCrudo}</pre>
-          </details>
-        )}
-      </div>
-
-      <span className={`rv-chip ${CHIP[d.severidad]} dm-estado`}>
-        <Icono clave={ICONO_ESTADO[d.severidad]} tamano={15} />
-        {d.etiqueta}
-      </span>
-    </article>
+          <pre>{d.whoisCrudo}</pre>
+        </details>
+      )}
+    </Fila>
   )
 }
 
@@ -371,71 +402,55 @@ function Panel({ icono, titulo, resumen, abierto = false, children }) {
 }
 
 function Certificado({ cert: c, esAdmin }) {
+  const aviso = c.severidad === 'vencido'
+    ? <>ARCA ya no lo acepta: la facturación y las liquidaciones que lo usen <strong>están cortadas</strong>.</>
+    : c.severidad === 'ilegible'
+      ? <>No se pudo leer el archivo. Mientras tanto, nadie va a avisar si vence.</>
+      : null
+
   return (
-    <article className={`rv-card dm-fila dm-fila--${c.severidad}`}>
-      <span className="rv-disco dm-disco">
-        <Icono clave="llave" tamano={24} />
-      </span>
-
-      <div className="dm-fila-texto">
-        <strong className="dm-nombre">{c.etiqueta}</strong>
-
-        {c.vence ? (
-          <div className="dm-vence">
-            <span className="dm-vence-etiqueta">Vence el</span>
-            <span className="dm-vence-fecha rv-num">{dmy(c.vence)}</span>
-            <span className="dm-vence-plazo">{c.plazo}</span>
-          </div>
-        ) : (
-          <div className="dm-vence dm-vence--sin">
-            <span className="dm-vence-fecha">Sin fecha</span>
-            <span className="dm-vence-plazo">No se pudo leer el certificado</span>
+    <Fila
+      severidad={c.severidad}
+      icono="llave"
+      nombre={c.etiqueta}
+      vence={c.vence}
+      plazo={c.plazo}
+      etiquetaEstado={c.etiquetaEstado}
+      aviso={aviso}
+    >
+      <dl className="dm-datos">
+        <div>
+          <dt>Emitido el</dt>
+          <dd className="rv-num">{dmy(c.desde)}</dd>
+        </div>
+        <div>
+          <dt>Verificado</dt>
+          <dd>{fechaHora(c.verificadoEn)}</dd>
+        </div>
+        {esAdmin && (
+          <div className="dm-datos-ancho">
+            <dt>Archivo</dt>
+            <dd className="dm-ruta">{c.ruta}</dd>
           </div>
         )}
-
-        <dl className="dm-datos">
-          <div>
-            <dt>Emitido el</dt>
-            <dd className="rv-num">{dmy(c.desde)}</dd>
+        {esAdmin && c.sujeto && (
+          <div className="dm-datos-ancho">
+            <dt>Titular del certificado</dt>
+            <dd>{c.sujeto}</dd>
           </div>
-          <div>
-            <dt>Verificado</dt>
-            <dd>{fechaHora(c.verificadoEn)}</dd>
-          </div>
-          {esAdmin && (
-            <div className="dm-datos-ancho">
-              <dt>Archivo</dt>
-              <dd className="dm-ruta">{c.ruta}</dd>
-            </div>
-          )}
-          {esAdmin && c.sujeto && (
-            <div className="dm-datos-ancho">
-              <dt>Titular del certificado</dt>
-              <dd>{c.sujeto}</dd>
-            </div>
-          )}
-        </dl>
-
-        {c.severidad === 'vencido' && (
-          <p className="rv-nota rv-nota--error dm-nota-fila">
-            ARCA ya no acepta este certificado: la facturación electrónica y las
-            liquidaciones que lo usen <strong>están cortadas</strong> hasta que se
-            reemplace el archivo. Un certificado no tiene período de gracia.
-          </p>
         )}
-        {c.severidad === 'ilegible' && (
-          <p className="rv-nota rv-nota--error dm-nota-fila">
-            No se pudo leer el archivo{c.ultimoError ? `: ${c.ultimoError}` : '.'} Mientras
-            tanto, nadie va a avisar si este certificado vence.
-          </p>
-        )}
-      </div>
+      </dl>
 
-      <span className={`rv-chip ${CHIP[c.severidad]} dm-estado`}>
-        <Icono clave={ICONO_ESTADO[c.severidad]} tamano={15} />
-        {c.etiquetaEstado}
-      </span>
-    </article>
+      {c.severidad === 'vencido' && (
+        <p className="rv-nota rv-nota--error dm-nota-fila">
+          Un certificado no tiene período de gracia: hay que generar uno nuevo en ARCA
+          y reemplazar el archivo en la carpeta del servidor.
+        </p>
+      )}
+      {c.severidad === 'ilegible' && esAdmin && c.ultimoError && (
+        <p className="rv-nota rv-nota--error dm-nota-fila">{c.ultimoError}</p>
+      )}
+    </Fila>
   )
 }
 
