@@ -47,14 +47,21 @@ cd /srv
 git clone https://github.com/JP-Rev/Rivara-Vencimientos-NICar.git vencimientos-nicar
 cd vencimientos-nicar
 
-# 2. Configurar
+# 2. Preparar el directorio de datos
+#    El chown es necesario: el contenedor corre como usuario no-root (uid 1000)
+#    y un directorio creado con sudo queda a nombre de root, con lo cual SQLite
+#    no puede escribir y el contenedor entra en bucle de reinicio.
+sudo mkdir -p /storage/vencimientos-nicar
+sudo chown -R 1000:1000 /storage/vencimientos-nicar
+
+# 3. Configurar
 cp .env.example .env
 nano .env          # JWT_SECRET (el mismo del portal) y los datos del SMTP
 
-# 3. Levantar
+# 4. Levantar
 docker compose up -d --build
 
-# 4. Verificar que arrancó
+# 5. Verificar que arrancó
 docker compose logs -f
 curl -s http://localhost:1011/healthz
 ```

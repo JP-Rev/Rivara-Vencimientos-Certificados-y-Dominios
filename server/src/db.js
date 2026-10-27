@@ -9,7 +9,27 @@ const DB_FILE = path.join(config.dataDir, 'dominios.db')
 
 fs.mkdirSync(config.dataDir, { recursive: true })
 
-export const db = new Database(DB_FILE)
+// El error crudo de better-sqlite3 cuando no puede abrir el archivo es
+// "unable to open database file", que no dice nada del motivo real. En la
+// practica siempre es el mismo: el contenedor corre como usuario no-root y el
+// directorio del bind mount quedo a nombre de root (el chown del Dockerfile no
+// alcanza, porque el montaje lo pisa).
+function abrir() {
+  try {
+    return new Database(DB_FILE)
+  } catch (e) {
+    if (e.code === 'SQLITE_CANTOPEN') {
+      throw new Error(
+        `No se pudo abrir ${DB_FILE}. Casi siempre es que el directorio de datos ` +
+        'pertenece a root y el contenedor corre como usuario node (uid 1000). ' +
+        'En el host: sudo chown -R 1000:1000 <directorio montado en /data>'
+      )
+    }
+    throw e
+  }
+}
+
+export const db = abrir()
 
 db.pragma('journal_mode = WAL')
 db.pragma('busy_timeout = 5000')
