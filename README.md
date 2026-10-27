@@ -43,7 +43,7 @@ Lo caro no es el trámite, es no enterarse:
 
 ```bash
 # 1. Clonar en el servidor
-cd /opt
+cd /srv
 git clone https://github.com/JP-Rev/Rivara-Vencimientos-NICar.git vencimientos-nicar
 cd vencimientos-nicar
 

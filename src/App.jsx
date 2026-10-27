@@ -382,14 +382,14 @@ function PanelTraspaso({ config }) {
         vencimientos van a avisar a una casilla que nadie lee.
       </p>
       <ol className="dm-pasos">
-        <li>En el servidor: <code>cd /opt/vencimientos-nicar</code></li>
+        <li>En el servidor: <code>cd /srv/vencimientos-nicar</code></li>
         <li>Editar el <code>.env</code> y cambiar <code>MAIL_PARA</code>.</li>
         <li><code>docker compose up -d</code> para que tome el valor nuevo.</li>
         <li>Volver acá y usar <strong>Enviar mail de prueba</strong> para confirmar.</li>
       </ol>
       <p className="rv-meta">
         La misma dirección aparece en el <code>.env</code> de otras apps. Para encontrarlas
-        todas: <code>grep -rl "jreale@rivara.com.ar" /opt/*/.env</code>. El procedimiento
+        todas: <code>grep -rl "jreale@rivara.com.ar" /srv/*/.env</code>. El procedimiento
         completo está en <code>docs/TRASPASO.md</code> del repositorio.
       </p>
     </div>

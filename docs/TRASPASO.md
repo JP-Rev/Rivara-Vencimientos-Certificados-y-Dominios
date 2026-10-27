@@ -29,15 +29,16 @@ próximo traspaso no vuelve a depender de que alguien se acuerde de este archivo
 En el servidor:
 
 ```bash
-grep -rl "jreale@rivara.com.ar" /opt/*/.env
+grep -rl "jreale@rivara.com.ar" /srv/*/.env
 ```
 
-Si las aplicaciones están en otra ruta, cambiar `/opt` por la que corresponda.
+Todas las aplicaciones de Rivara viven en `/srv`. Si alguna estuviera en otra
+ruta, cambiar `/srv` por la que corresponda.
 También conviene revisar:
 
 ```bash
 # Variables pasadas directo en el compose en vez del .env
-grep -rn "jreale@rivara.com.ar" /opt/*/docker-compose.yml
+grep -rn "jreale@rivara.com.ar" /srv/*/docker-compose.yml
 
 # Tareas del cron que manden mail
 sudo grep -rn "jreale@rivara.com.ar" /etc/cron.d /etc/crontab /var/spool/cron
@@ -48,7 +49,7 @@ sudo grep -rn "jreale@rivara.com.ar" /etc/cron.d /etc/crontab /var/spool/cron
 Para cada aplicación que haya aparecido:
 
 ```bash
-cd /opt/<aplicacion>
+cd /srv/<aplicacion>
 cp .env .env.bak.$(date +%F)     # respaldo, por si hay que volver atrás
 nano .env                        # cambiar MAIL_PARA (o MAIL_TO)
 docker compose up -d             # recrea el contenedor con el valor nuevo
@@ -63,7 +64,7 @@ ser `up -d`.
 En esta app:
 
 ```bash
-cd /opt/vencimientos-nicar
+cd /srv/vencimientos-nicar
 docker compose exec vencimientos node src/cli.js --test-mail
 ```
 
@@ -88,7 +89,7 @@ la única red de seguridad.
 
 | Aplicación | Ruta en el servidor | Variable | Qué avisa |
 |---|---|---|---|
-| Vencimientos NIC.ar | `/opt/vencimientos-nicar` | `MAIL_PARA` | Vencimiento de dominios `.ar` |
+| Vencimientos NIC.ar | `/srv/vencimientos-nicar` | `MAIL_PARA` | Vencimiento de dominios `.ar` |
 | | | | |
 
 ## Qué pasa si nadie hace nada
