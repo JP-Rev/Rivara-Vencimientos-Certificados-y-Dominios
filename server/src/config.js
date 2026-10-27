@@ -114,6 +114,11 @@ export const config = {
   // alcanza con el puerto y el mismo build sirve en cualquier maquina.
   portalPuerto: numero(process.env.PORTAL_PUERTO, 1003),
 
+  // Un mail no sabe desde que host se abre, asi que para poner un enlace hay
+  // que decirselo. Si no estan definidas, los mails salen sin boton: es
+  // preferible eso a un enlace roto.
+  appUrl: process.env.APP_URL || '',
+
   jwtSecret: process.env.JWT_SECRET || '',
 }
 

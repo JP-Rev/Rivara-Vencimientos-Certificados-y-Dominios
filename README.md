@@ -51,6 +51,9 @@ se cortan en el acto. Por eso los avisos arrancan 60 días antes.
   un volumen montado, si la ruta es absoluta), saca el `notAfter` del X.509 y
   aplica la misma lógica, con umbrales de 60, 30, 15, 7, 3, 1 y 0 días. Vencido,
   el aviso es diario y no se detiene: no hay nada que "se libere".
+- Los mails salen con la identidad del portal (HTML con la paleta de la
+  intranet) y en texto plano como alternativa, y dicen de dónde vienen: un
+  aviso automático que llega solo y sin firma parece spam.
 - Si no puede leer un certificado —el servidor de archivos caído, la contraseña
   de red vencida, permisos cambiados— **también manda mail**, a los 2 intentos
   fallidos. Lo mismo con el WHOIS, a los 3. **Una herramienta de alertas que
@@ -146,6 +149,7 @@ Todas en `.env` (ver `.env.example`). El `.env` **nunca** se commitea.
 | `MAIL_DESDE` | — | Remitente. |
 | `MAIL_PARA` | `jreale@rivara.com.ar` | Destinatarios, separados por coma. |
 | `PORTAL_PUERTO` | `1003` | Para el enlace "volver al portal". |
+| `APP_URL` | — | URL de esta app, solo para el enlace de los mails. Sin ella, los mails salen sin botón. |
 
 Los nombres en inglés que usan otras apps (`SMTP_PORT`, `SMTP_USER`,
 `SMTP_PASS`, `MAIL_FROM`, `MAIL_TO`) **también se leen**, así que un `.env`

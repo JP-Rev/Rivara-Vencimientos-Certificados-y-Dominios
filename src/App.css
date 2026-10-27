@@ -111,23 +111,25 @@
 }
 
 .dm-fila-texto { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.dm-nombre { font-size: 17px; font-weight: 800; letter-spacing: -0.01em; word-break: break-all; }
-.dm-vence { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+.dm-nombre { font-size: 18px; font-weight: 800; letter-spacing: -0.01em; word-break: break-all; }
+.dm-vence { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 6px; }
+
+/* La fecha en el cuerpo de texto, no como titular: el nombre manda y la fecha
+   lo acompaña en la misma linea. */
 .dm-vence-etiqueta {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--rv-texto-4);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--rv-texto-2);
 }
+
 .dm-vence-fecha {
-  font-size: 30px;
+  font-size: 15px;
   font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.05;
   color: var(--rv-verde);
 }
-.dm-vence-plazo { font-size: 15px; font-weight: 700; color: var(--rv-texto-2); }
+
+.dm-vence-plazo { font-size: 14px; font-weight: 600; color: var(--rv-texto-2); }
+.dm-vence-plazo::before { content: '— '; }
 
 /* La fecha toma el color del estado: en bordo cuando hay que actuar. */
 .dm-fila--critico .dm-vence-fecha,
@@ -137,7 +139,7 @@
 .dm-fila--gracia .dm-vence-plazo,
 .dm-fila--perdido .dm-vence-plazo { color: var(--rv-bordo); }
 
-.dm-vence--sin .dm-vence-fecha { font-size: 22px; color: var(--rv-texto-3); }
+.dm-vence--sin .dm-vence-fecha { color: var(--rv-texto-3); }
 .dm-estado { align-self: center; }
 
 /* Un filo de color a la izquierda: distingue de un vistazo cual mirar sin
@@ -151,7 +153,8 @@
 .dm-fila--desconocido { box-shadow: inset 4px 0 0 var(--rv-tint-borde), var(--rv-sombra); }
 
 .dm-fila--vencido .dm-vence-fecha,
-.dm-fila--vencido .dm-vence-plazo { color: var(--rv-bordo); }
+.dm-fila--vencido .dm-vence-plazo,
+.dm-fila--ilegible .dm-vence-fecha { color: var(--rv-bordo); }
 
 /* La ruta de red es larga y con espacios: que corte donde haga falta en vez
    de estirar la tarjeta. */

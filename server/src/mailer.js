@@ -1,5 +1,6 @@
 import nodemailer from 'nodemailer'
 import { config } from './config.js'
+import { maqueta } from './maqueta.js'
 
 // Un solo transporte reutilizado. Se crea en la primera necesidad y no al
 // arrancar: sin SMTP configurado la app tiene que levantar igual y mostrar el
@@ -32,7 +33,7 @@ function obtenerTransporte() {
   return transporte
 }
 
-export async function enviarMail({ asunto, texto }) {
+export async function enviarMail({ asunto, texto, html }) {
   if (!mailConfigurado()) {
     throw new Error('El envío de mails no está configurado (faltan SMTP_HOST, MAIL_DESDE o MAIL_PARA).')
   }
@@ -41,10 +42,12 @@ export async function enviarMail({ asunto, texto }) {
     from: config.mailDesde,
     to: config.mailPara.join(', '),
     subject: asunto,
-    // Solo texto plano a proposito: es un aviso corto que se lee en el
-    // celular, y asi no hay HTML que un cliente de correo pueda romper ni
-    // escapado de por medio.
+    // Las dos versiones: el HTML con la identidad del portal y el texto plano
+    // como alternativa. Los clientes eligen; el que bloquea HTML, el que lee
+    // por voz y el que busca por texto se quedan con el plano, asi que no es
+    // un repuesto muerto.
     text: texto,
+    ...(html ? { html } : {}),
   })
 }
 
@@ -52,6 +55,16 @@ export async function mailDePrueba() {
   const { host, puerto, seguridad } = config.smtp
   await enviarMail({
     asunto: '[Vencimientos Rivara] Mail de prueba',
+    html: maqueta({
+      tono: 'ok',
+      titulo: 'El envío de mails funciona',
+      intro: 'Si estás leyendo esto, el control de vencimientos puede avisar por mail. Lo disparó alguien a mano desde el panel: no indica ningún problema.',
+      datos: [
+        { etiqueta: 'Servidor', valor: `${host}:${puerto} (${seguridad})` },
+        { etiqueta: 'Remitente', valor: config.mailDesde },
+        { etiqueta: 'Destinatarios', valor: config.mailPara.join(', ') },
+      ],
+    }),
     texto: [
       'Si estás leyendo esto, el control de vencimiento de dominios puede avisar por mail.',
       '',

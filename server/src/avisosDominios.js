@@ -1,4 +1,5 @@
 import { diasEntre, fechaLegible, plazoTexto, sumarDias } from './fechas.js'
+import { maqueta } from './maqueta.js'
 
 // Decision de que avisar y con que texto. Todo lo de este archivo es puro
 // (entra la fecha de hoy y el estado guardado, sale un aviso o null) para que
@@ -97,6 +98,9 @@ const RENOVACION =
   'va desde 30 días antes del vencimiento hasta 45 días después.\n' +
   'Trámites a Distancia: https://tramitesadistancia.gob.ar/'
 
+export const TAD = 'https://tramitesadistancia.gob.ar/'
+const RENOVAR = { texto: 'Renovar en Trámites a Distancia', url: TAD }
+
 export function armarMail(aviso, { dominio, graciaDias = 45 }) {
   const vence = fechaLegible(aviso.vence)
   const limite = aviso.vence ? fechaLegible(sumarDias(aviso.vence, graciaDias)) : 'desconocida'
@@ -104,6 +108,13 @@ export function armarMail(aviso, { dominio, graciaDias = 45 }) {
   if (aviso.tipo === 'renovado') {
     return {
       asunto: `[Vencimientos Rivara] ${dominio} renovado hasta el ${vence}`,
+      html: maqueta({
+        tono: 'ok',
+        titulo: `${dominio} quedó renovado`,
+        intro: `El dominio figura renovado en NIC Argentina. No hace falta hacer nada: los avisos vuelven a empezar cuando se acerque la nueva fecha.`,
+        dato: { etiqueta: 'Nuevo vencimiento', valor: vence },
+        datos: [{ etiqueta: 'Vencimiento anterior', valor: fechaLegible(aviso.venceAnterior) }],
+      }),
       texto: [
         `El dominio ${dominio} figura renovado en NIC Argentina.`,
         '',
@@ -118,6 +129,14 @@ export function armarMail(aviso, { dominio, graciaDias = 45 }) {
   if (aviso.tipo === 'liberado') {
     return {
       asunto: `[Vencimientos Rivara] ATENCIÓN: ${dominio} pudo haberse liberado`,
+      html: maqueta({
+        tono: 'alerta',
+        titulo: `${dominio} pudo haberse liberado`,
+        intro: `Pasó el período de gracia de ${graciaDias} días sin renovarse. NIC Argentina lo libera y cualquiera puede registrarlo.`,
+        dato: { etiqueta: 'Venció el', valor: vence },
+        nota: 'Si todavía figura disponible conviene intentar registrarlo cuanto antes. <strong>Este es el último aviso automático para este dominio.</strong>',
+        accion: RENOVAR,
+      }),
       texto: [
         `El dominio ${dominio} pasó el período de gracia de ${graciaDias} días sin renovarse.`,
         '',
@@ -134,6 +153,18 @@ export function armarMail(aviso, { dominio, graciaDias = 45 }) {
   if (aviso.tipo === 'gracia') {
     return {
       asunto: `[Vencimientos Rivara] URGENTE: ${dominio} venció — ${aviso.diasParaLiberarse} días para que se libere`,
+      html: maqueta({
+        tono: 'alerta',
+        titulo: `${dominio} está vencido`,
+        intro: 'Mientras esté vencido, el dominio queda sin DNS: la web, las APIs y el correo que dependan de él no funcionan.',
+        dato: { etiqueta: 'Venció el', valor: vence, pie: `hace ${Math.abs(aviso.dias)} días` },
+        datos: [
+          { etiqueta: 'Se libera el', valor: limite },
+          { etiqueta: 'Días para que se libere', valor: String(aviso.diasParaLiberarse) },
+        ],
+        nota: 'La renovación no es automática: se hace en TAD con CUIT y Clave Fiscal. Este aviso se repite todos los días hasta que se renueve.',
+        accion: RENOVAR,
+      }),
       texto: [
         `El dominio ${dominio} venció el ${vence} y está en el período de gracia.`,
         '',
@@ -154,6 +185,18 @@ export function armarMail(aviso, { dominio, graciaDias = 45 }) {
   const urgente = aviso.dias <= 3
   return {
     asunto: `[Vencimientos Rivara] ${urgente ? 'URGENTE: ' : ''}${dominio} ${plazoTexto(aviso.dias)} (${vence})`,
+    html: maqueta({
+      tono: urgente ? 'alerta' : 'ok',
+      titulo: `${dominio} ${plazoTexto(aviso.dias)}`,
+      intro: 'La renovación de un dominio .ar no es automática: hay que hacer el trámite a mano en TAD, con CUIT y Clave Fiscal.',
+      dato: { etiqueta: 'Vence el', valor: vence, pie: plazoTexto(aviso.dias) },
+      datos: [
+        { etiqueta: 'Días restantes', valor: String(aviso.dias) },
+        { etiqueta: 'Fin del período de gracia', valor: limite },
+      ],
+      nota: 'Si no se renueva, al vencer el dominio queda <strong>sin DNS</strong> hasta que se acredite el pago.',
+      accion: RENOVAR,
+    }),
     texto: [
       `El dominio ${dominio} ${plazoTexto(aviso.dias)}.`,
       '',
@@ -171,6 +214,16 @@ export function armarMail(aviso, { dominio, graciaDias = 45 }) {
 export function armarMailFallo({ dominios, fallos, detalle }) {
   return {
     asunto: `[Vencimientos Rivara] El chequeo de vencimientos falla desde hace ${fallos} intentos`,
+    html: maqueta({
+      tono: 'alerta',
+      titulo: 'El chequeo de dominios está fallando',
+      intro: `No se pudo consultar el vencimiento de: ${dominios.join(', ')}.`,
+      datos: [
+        { etiqueta: 'Intentos fallidos seguidos', valor: String(fallos) },
+        { etiqueta: 'Último error', valor: detalle },
+      ],
+      nota: 'Mientras el chequeo falle, nadie va a avisar de un vencimiento próximo. Conviene revisar a mano en nic.ar y verificar que el servidor tenga salida al puerto 43 de whois.nic.ar.',
+    }),
     texto: [
       `No se pudo consultar el vencimiento de: ${dominios.join(', ')}.`,
       '',
@@ -187,6 +240,11 @@ export function armarMailFallo({ dominios, fallos, detalle }) {
 export function armarMailRecuperado({ dominios }) {
   return {
     asunto: '[Vencimientos Rivara] El chequeo de vencimientos volvió a funcionar',
+    html: maqueta({
+      tono: 'ok',
+      titulo: 'El chequeo volvió a funcionar',
+      intro: `Se pudo volver a consultar: ${dominios.join(', ')}. No hace falta hacer nada.`,
+    }),
     texto: [
       `Se pudo volver a consultar: ${dominios.join(', ')}.`,
       '',
