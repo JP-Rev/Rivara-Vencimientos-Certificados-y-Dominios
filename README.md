@@ -38,9 +38,13 @@ se cortan en el acto. Por eso los avisos arrancan 60 días antes.
 
 - Una vez por día consulta el **WHOIS de NIC** (`whois.nic.ar`, puerto 43) y lee
   la fecha de vencimiento de cada dominio.
-- La fecha **nunca se configura a mano**: se relee en cada chequeo. No está
-  confirmado si al renovar se conserva el aniversario o se cuenta desde el pago,
-  así que una fecha anotada en un archivo quedaría vieja sin que nadie lo note.
+- La fecha **nunca se configura a mano**: se relee en cada chequeo. Una fecha
+  anotada en un archivo quedaría vieja sin que nadie lo note.
+- **Al renovar, NIC conserva el aniversario.** Verificado en noviembre de 2026
+  con los tres dominios: `19/11/2026 → 19/11/2027` y `16/12/2026 → 16/12/2027`.
+  No se cuenta desde la fecha de pago. Aun así la fecha se sigue releyendo del
+  WHOIS en cada chequeo: es la fuente, y nada obliga a NIC a mantener ese
+  criterio.
 - Manda un mail cuando faltan 30, 15, 7, 3, 1 y 0 días (configurable), **todos
   los días** mientras esté vencido y en gracia, y uno solo si pasó la gracia.
 - No repite un aviso ya enviado, ni siquiera después de reiniciar el contenedor:
