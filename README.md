@@ -144,7 +144,7 @@ Todas en `.env` (ver `.env.example`). El `.env` **nunca** se commitea.
 | `SMB_USUARIO` / `SMB_PASSWORD` | — | Credenciales de red. **Usar una cuenta dedicada de solo lectura** (ver abajo). |
 | `SMB_DOMINIO` | — | Dominio Windows, si hace falta. |
 | `SMTP_HOST` / `SMTP_PUERTO` | — / `587` | Servidor de correo. |
-| `SMTP_SEGURIDAD` | `starttls` | `starttls` (587), `ssl` (465) o `none`. |
+| `SMTP_SEGURIDAD` | `starttls` | `starttls` (587), `ssl` (465) o `none`. **Vacío no equivale a `none`**: cae en el default `starttls` y el envío falla contra un relay sin TLS. |
 | `SMTP_USUARIO` / `SMTP_PASSWORD` | — | Credenciales. Conviene una **contraseña de aplicación** o una casilla dedicada, nunca la clave principal. |
 | `MAIL_DESDE` | — | Remitente. |
 | `MAIL_PARA` | `jreale@rivara.com.ar` | Destinatarios, separados por coma. |
@@ -186,6 +186,27 @@ CERTIFICADOS=Factura Electrónica=/certificados/Factura Electronica/certificado.
 ```
 
 Así la app no sabe ninguna contraseña: el acceso lo maneja el sistema operativo.
+
+### Salir por el relay interno
+
+Contra el relay interno (`notificador`) el envío va sin cifrado y sin
+autenticación:
+
+```bash
+SMTP_HOST=notificador
+SMTP_PUERTO=25
+SMTP_SEGURIDAD=none
+SMTP_USUARIO=
+SMTP_PASSWORD=
+```
+
+Con `SMTP_USUARIO` vacío no se manda `AUTH`, y con `SMTP_SEGURIDAD=none` no se
+negocia TLS: la conexión es `EHLO → MAIL FROM → RCPT TO → DATA` y nada más.
+
+Para que el nombre `notificador` se resuelva, el servicio tiene que estar en la
+red `correo`, que ya está declarada en `docker-compose.yml` como externa. La
+crea el stack del relay: si no existe, `docker compose up` falla con
+`network correo declared as external, but could not be found`.
 
 ## Quién ve qué
 

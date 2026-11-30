@@ -14,6 +14,12 @@ services:
     # se regenera leyendo el WHOIS, al costo de repetir un aviso ya mandado.
     volumes:
       - /storage/vencimientos:/data
+    # La red `correo` es la del relay interno (notificador): es lo que hace
+    # que `notificador` se resuelva como nombre desde este contenedor.
+    # `default` va listado a proposito: al declarar `networks` se pierde la red
+    # por defecto del proyecto, y sin ella el contenedor quedaria solo en
+    # `correo`.
+    networks: [default, correo]
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:80/healthz"]
@@ -21,3 +27,10 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
+
+networks:
+  # Externa: la crea el stack del relay, no este compose. Si no existe,
+  # `docker compose up` falla con "network correo declared as external, but
+  # could not be found" y hay que levantar primero el relay.
+  correo:
+    external: true
