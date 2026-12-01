@@ -98,8 +98,14 @@ export const config = {
   smtp: {
     host: process.env.SMTP_HOST || '',
     puerto: numero(process.env.SMTP_PUERTO || process.env.SMTP_PORT, 587),
-    // starttls (587), ssl (465) o none (25 interno).
-    seguridad: (process.env.SMTP_SEGURIDAD || process.env.SMTP_SECURITY || 'starttls').toLowerCase(),
+    // none (relay interno, 25), starttls (587) o ssl (465).
+    //
+    // El default es `none` porque la convencion de la intranet es salir por el
+    // relay `notificador`, que no cifra ni autentica: asi las cuatro variables
+    // que pide el contrato de despliegue (SMTP_HOST, SMTP_PORT, MAIL_FROM,
+    // MAIL_TO) alcanzan para que la app mande, sin una quinta que recordar.
+    // Hablarle directo a un proveedor externo es ahora lo que hay que declarar.
+    seguridad: (process.env.SMTP_SEGURIDAD || process.env.SMTP_SECURITY || 'none').toLowerCase(),
     usuario: process.env.SMTP_USUARIO || process.env.SMTP_USER || '',
     password: process.env.SMTP_PASSWORD || process.env.SMTP_PASS || '',
     // Algunos servidores internos usan certificado autofirmado. Por defecto se

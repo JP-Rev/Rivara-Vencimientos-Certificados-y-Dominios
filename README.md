@@ -148,7 +148,7 @@ Todas en `.env` (ver `.env.example`). El `.env` **nunca** se commitea.
 | `SMB_USUARIO` / `SMB_PASSWORD` | — | Credenciales de red. **Usar una cuenta dedicada de solo lectura** (ver abajo). |
 | `SMB_DOMINIO` | — | Dominio Windows, si hace falta. |
 | `SMTP_HOST` / `SMTP_PUERTO` | — / `587` | Servidor de correo. |
-| `SMTP_SEGURIDAD` | `starttls` | `starttls` (587), `ssl` (465) o `none`. **Vacío no equivale a `none`**: cae en el default `starttls` y el envío falla contra un relay sin TLS. |
+| `SMTP_SEGURIDAD` | `none` | `none` (el relay interno), `starttls` (587) o `ssl` (465). Solo hay que escribirla para salir directo a un proveedor externo. |
 | `SMTP_USUARIO` / `SMTP_PASSWORD` | — | Credenciales. Conviene una **contraseña de aplicación** o una casilla dedicada, nunca la clave principal. |
 | `MAIL_DESDE` | — | Remitente. |
 | `MAIL_PARA` | `jreale@rivara.com.ar` | Destinatarios, separados por coma. |
