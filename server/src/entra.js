@@ -16,7 +16,14 @@ import { config } from './config.js'
 // simulado, igual que DOMINIOS_WHOIS_HOST con el WHOIS. En produccion no se
 // definen.
 const LOGIN = process.env.ENTRA_LOGIN_URL || 'https://login.microsoftonline.com'
-const GRAPH = process.env.ENTRA_GRAPH_URL || 'https://graph.microsoft.com/v1.0'
+
+// El recurso y la URL de la API son dos cosas distintas, y confundirlas cuesta
+// un AADSTS500011 ("resource principal not found"): el scope del token se pide
+// para el recurso, SIN la version, y el /v1.0 va solo en la URL de la consulta.
+const RECURSO = process.env.ENTRA_GRAPH_URL || 'https://graph.microsoft.com'
+const GRAPH = `${RECURSO}/v1.0`
+
+export const SCOPE = `${RECURSO}/.default`
 
 export const entraConfigurado = () =>
   Boolean(config.entra.tenantId && config.entra.clientId && config.entra.clientSecret)
@@ -33,7 +40,7 @@ async function obtenerToken() {
   const cuerpo = new URLSearchParams({
     client_id: config.entra.clientId,
     client_secret: config.entra.clientSecret,
-    scope: `${GRAPH}/.default`,
+    scope: SCOPE,
     grant_type: 'client_credentials',
   })
 

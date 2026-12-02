@@ -169,3 +169,11 @@ test('una fecha guardada de antes no se muestra como leida de Entra', async () =
   assert.equal(severidadCert({ dias: 728, legible: false }), 'ilegible')
   assert.equal(severidadCert({ dias: 728, legible: true }), 'ok')
 })
+
+test('el scope del token es el recurso, sin la version de la API', async () => {
+  // Pedirlo como https://graph.microsoft.com/v1.0/.default da un
+  // AADSTS500011 ("resource principal not found"), que no menciona el scope
+  // por ningun lado y manda a buscar el problema a los permisos.
+  const { SCOPE } = await import('../src/entra.js')
+  assert.equal(SCOPE, 'https://graph.microsoft.com/.default')
+})
