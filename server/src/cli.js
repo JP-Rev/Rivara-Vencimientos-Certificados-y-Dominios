@@ -68,6 +68,10 @@ async function main() {
   const { dominios, certificados, secretos } = await verificarTodo({ enviar: !seco, motivo: 'manual' })
 
   for (const x of secretos.resultados ?? []) {
+    // Igual que con los certificados: un fallo se dice, no se deja como un
+    // campo vacio. Sin esto, "vence undefined" era lo unico que se veia de un
+    // error de Entra, y no se parece en nada a la causa.
+    if (!x.ok) { console.log(`secreto ${x.etiqueta}: ERROR ${x.error}`); continue }
     console.log(`secreto ${x.etiqueta}: vence ${x.vence} — ${x.aviso ? `aviso ${x.aviso.tipo}` : 'sin aviso'}`)
   }
 
