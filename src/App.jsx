@@ -399,9 +399,11 @@ function Dominio({ dominio: d, esAdmin, graciaDias }) {
 function Secreto({ secreto: x }) {
   const aviso = x.severidad === 'vencido'
     ? <>Entra ya no emite token con este secreto: la integración <strong>está cortada</strong>.</>
-    : x.severidad === 'ilegible'
-      ? <>No se pudo consultar Entra. Mientras tanto, nadie va a avisar si vence.</>
-      : null
+    : x.sinVerificar
+      ? <>Todavía no se pudo leer de Entra, así que esta fecha no está verificada.</>
+      : x.fallos > 0
+        ? <>La última consulta a Entra falló. La fecha es la de la última lectura buena.</>
+        : null
 
   return (
     <Fila
@@ -425,7 +427,13 @@ function Secreto({ secreto: x }) {
         {!x.declarado && (
           <div>
             <dt>Leído de Entra</dt>
-            <dd>{fechaHora(x.verificadoEn)}</dd>
+            <dd>{x.verificado ? fechaHora(x.verificadoEn) : 'todavía no'}</dd>
+          </div>
+        )}
+        {x.fallos > 0 && x.ultimoError && (
+          <div className="dm-datos-ancho">
+            <dt>Último error</dt>
+            <dd>{x.ultimoError}</dd>
           </div>
         )}
         {x.nombreEntra && (

@@ -159,3 +159,13 @@ test('distingue un appId de una fecha declarada', async () => {
   assert.equal(esAppId('2028-11-29'), false)
   assert.equal(esAppId(''), false)
 })
+
+test('una fecha guardada de antes no se muestra como leida de Entra', async () => {
+  // El caso real: la fecha estaba declarada a mano, se cambio la fuente al
+  // appId y todavia no hubo ninguna consulta buena. La fila conserva la fecha
+  // vieja, y mostrarla como verificada seria mentir justo cuando el chequeo
+  // no esta funcionando.
+  const { severidadCert } = await import('../src/avisosCertificados.js')
+  assert.equal(severidadCert({ dias: 728, legible: false }), 'ilegible')
+  assert.equal(severidadCert({ dias: 728, legible: true }), 'ok')
+})

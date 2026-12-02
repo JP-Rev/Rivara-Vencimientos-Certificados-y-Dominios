@@ -27,7 +27,14 @@ function vista(entrada, fila, hoy = hoyLocal()) {
   // Lo leido de Graph vive en la base; lo declarado, en el .env.
   const vence = leido ? (fila?.vence ?? null) : entrada.valor
   const dias = vence ? diasEntre(hoy, vence) : null
-  const sev = severidadCert({ dias, legible: !leido || Boolean(vence) })
+
+  // Una fecha guardada de antes no es una fecha leida. Si la fuente es Entra
+  // y nunca hubo una consulta buena, la fila no puede mostrarse como si
+  // estuviera verificada: puede venir de cuando la fecha se declaraba a mano,
+  // o de una configuracion anterior. Sin esto, la pantalla miente en silencio
+  // justo cuando el chequeo dejo de funcionar.
+  const verificado = Boolean(fila?.verificado_en)
+  const sev = severidadCert({ dias, legible: !leido || verificado })
 
   return {
     clave: entrada.clave,
@@ -40,6 +47,9 @@ function vista(entrada, fila, hoy = hoyLocal()) {
     etiquetaEstado: ETIQUETA_CERT[sev],
     // El front lo usa para marcar la fila cuando la fecha no se verifico.
     declarado: !leido,
+    // Con fuente Entra: si hubo alguna lectura buena y si la ultima fallo.
+    verificado,
+    sinVerificar: leido && !verificado,
     appId: leido ? entrada.valor : null,
     nombreEntra: fila?.nombre_entra ?? null,
     // Mas de uno es lo normal durante una rotacion.
