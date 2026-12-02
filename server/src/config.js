@@ -13,6 +13,22 @@ const numero = (valor, porDefecto) => {
 // incluso sin .env; igual se pueden cambiar por entorno sin tocar el codigo.
 const DOMINIOS_POR_DEFECTO = 'rivara.com.ar,latranqueraverde.com.ar,praderanatural.com.ar,pedidosaxion.com.ar'
 
+// Las listas de "Etiqueta=valor" separadas por ";" se escriben igual para
+// certificados y secretos, asi que el parseo es uno solo. La clave identifica
+// la fila en la base y se deriva de la etiqueta, no del valor: cambiar una
+// ruta o corregir una fecha no pierde el estado de los avisos.
+const entradas = (crudo, campo) =>
+  String(crudo ?? '').split(';').map((e) => e.trim()).filter(Boolean).map((entrada) => {
+    const corte = entrada.indexOf('=')
+    if (corte < 1) return null
+    const etiqueta = entrada.slice(0, corte).trim()
+    const valor = entrada.slice(corte + 1).trim()
+    if (!etiqueta || !valor) return null
+    const clave = etiqueta.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+    return { clave, etiqueta, [campo]: valor }
+  }).filter(Boolean)
+
 // Los tres certificados de SoftCereal, en el recurso \\server\d. Las rutas van
 // con barra normal aunque el recurso sea de Windows: smbclient las traduce.
 const CERTIFICADOS_POR_DEFECTO = [
@@ -57,20 +73,22 @@ export const config = {
   // Formato: "Etiqueta=ruta;Etiqueta=ruta". La ruta es relativa al recurso
   // compartido, o absoluta si empieza con "/" (un volumen montado en el
   // contenedor, sin pasar por SMB).
-  certificados: (() => {
-    const crudo = process.env.CERTIFICADOS ?? CERTIFICADOS_POR_DEFECTO
-    return String(crudo).split(';').map((e) => e.trim()).filter(Boolean).map((entrada) => {
-      const corte = entrada.indexOf('=')
-      if (corte < 1) return null
-      const etiqueta = entrada.slice(0, corte).trim()
-      const ruta = entrada.slice(corte + 1).trim()
-      if (!etiqueta || !ruta) return null
-      // La clave es lo que identifica la fila en la base: se deriva de la
-      // etiqueta para que cambiar la ruta no pierda el estado de los avisos.
-      const clave = etiqueta.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-        .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
-      return { clave, etiqueta, ruta }
-    }).filter(Boolean)
+  certificados: entradas(process.env.CERTIFICADOS ?? CERTIFICADOS_POR_DEFECTO, 'ruta'),
+
+  // Secretos de aplicacion (Entra ID) cuya fecha de vencimiento se DECLARA
+  // aca, porque no hay archivo que leer: el dato solo lo tiene Entra y
+  // consultarlo exigiria darle a esta app una credencial propia con permiso
+  // sobre el directorio. Formato: "Etiqueta=AAAA-MM-DD;Etiqueta=AAAA-MM-DD".
+  //
+  // Es la unica fecha de toda la herramienta que no se relee de su fuente, y
+  // por eso el panel y los mails la muestran marcada como declarada: si se
+  // rota el secreto y nadie actualiza esta variable, la fecha miente.
+  secretos: entradas(process.env.SECRETOS ?? '', 'vence'),
+
+  secretosUmbrales: (() => {
+    const crudos = lista(process.env.SECRETOS_UMBRALES || '60,30,15,7,3,1,0')
+      .map(Number).filter((n) => Number.isInteger(n) && n >= 0)
+    return [...new Set(crudos)].sort((a, b) => b - a)
   })(),
 
   // Un certificado no tiene periodo de gracia: el dia que vence, ARCA deja de
@@ -134,6 +152,7 @@ export const configPublica = () => ({
   dominios: config.dominios,
   umbrales: config.umbrales,
   certUmbrales: config.certUmbrales,
+  secretosUmbrales: config.secretosUmbrales,
   smb: {
     // La contrasena no sale de aca nunca, ni enmascarada.
     origen: config.smb.servidor ? `\\\\${config.smb.servidor}\\${config.smb.recurso}` : null,

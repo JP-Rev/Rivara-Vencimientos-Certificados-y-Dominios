@@ -94,6 +94,18 @@ export function migrate() {
       revisado_en     TEXT
     );
 
+    -- Secretos de aplicacion de Entra. Solo estado de avisos: la fecha vive en
+    -- el .env, no aca, porque es declarada y puede corregirse a mano.
+    CREATE TABLE IF NOT EXISTS secretos (
+      clave           TEXT PRIMARY KEY,
+      etiqueta        TEXT NOT NULL DEFAULT '',
+      vence           TEXT,
+      vence_avisado   TEXT,
+      umbral_avisado  INTEGER,
+      ultimo_aviso_en TEXT,
+      revisado_en     TEXT
+    );
+
     -- Bitacora corta de lo que se mando, para poder responder "¿avisó?" sin
     -- entrar al servidor de mail.
     CREATE TABLE IF NOT EXISTS avisos (

@@ -12,6 +12,10 @@ Dominios (vía WHOIS de NIC):
 - `praderanatural.com.ar`
 - `pedidosaxion.com.ar`
 
+Secretos de aplicación de **Entra ID** (fecha declarada en el `.env`):
+
+- Movimientos históricos — el que da acceso al OneDrive de `rivaracampos@rivara.com.ar`
+
 Certificados (`certificado.crt`, leídos del recurso de red `\\server\d`):
 
 - Factura Electrónica — `Algoritmo/Factura Electronica/`
@@ -144,6 +148,8 @@ Todas en `.env` (ver `.env.example`). El `.env` **nunca** se commitea.
 | `CERTIFICADOS` | los tres de SoftCereal | `Etiqueta=ruta`, separados por `;`. Vacío desactiva esta parte. |
 | `CERTIFICADOS_UMBRALES` | `60,30,15,7,3,1,0` | Días restantes en los que avisa. |
 | `CERTIFICADOS_FALLOS_PARA_AVISAR` | `2` | Fallos de lectura seguidos antes de avisar que no llega al archivo. |
+| `SECRETOS` | — | Secretos de Entra: `Etiqueta=AAAA-MM-DD`, separados por `;`. **Fecha declarada, no verificada** (ver abajo). |
+| `SECRETOS_UMBRALES` | `60,30,15,7,3,1,0` | Días restantes en los que avisa. |
 | `SMB_IP` | `192.168.0.20` | **Casi siempre necesaria**: el contenedor no resuelve nombres NetBIOS, así que `server` a secas no existe para él. |
 | `SMB_SERVIDOR` / `SMB_RECURSO` | `server` / `d` | El recurso compartido: `\\server\d`. Si hay `SMB_IP`, manda la IP. |
 | `SMB_USUARIO` / `SMB_PASSWORD` | — | Credenciales de red. **Usar una cuenta dedicada de solo lectura** (ver abajo). |
@@ -159,6 +165,29 @@ Todas en `.env` (ver `.env.example`). El `.env` **nunca** se commitea.
 Los nombres en inglés que usan otras apps (`SMTP_PORT`, `SMTP_USER`,
 `SMTP_PASS`, `MAIL_FROM`, `MAIL_TO`) **también se leen**, así que un `.env`
 copiado de otro proyecto funciona sin renombrar nada.
+
+## La excepción: los secretos de Entra
+
+Todo lo demás se relee de su fuente en cada chequeo. Un secreto de aplicación
+de Entra, no: **su fecha se declara en el `.env`**.
+
+No es una comodidad, es la menos mala de tres opciones. El dato solo lo tiene
+Entra, y las dos alternativas eran peores:
+
+- **Leerlo por Microsoft Graph** exige que esta app tenga su propia
+  registración con `Application.Read.All` y consentimiento de administrador.
+  Es lo correcto a futuro y la pantalla está preparada para ello, pero depende
+  de un permiso que hay que pedir.
+- **Reusar las credenciales de la app que usa el secreto** (copiar su
+  `MS_CLIENT_ID` / `MS_CLIENT_SECRET`) le daría a esta app acceso al OneDrive,
+  que no necesita. Es exactamente lo contrario de haber centralizado el correo
+  en el relay.
+
+Por eso el panel y los mails dicen, cada vez, que la fecha es **declarada y no
+verificada**. Y por eso al rotar un secreto hay que actualizarla en los dos
+lugares: en `SECRETOS` de esta app y en `MS_SECRET_VENCE` del `.env` de la app
+que lo usa. Si se actualiza solo uno, el aviso miente — y un aviso que miente
+enseña a ignorar los avisos.
 
 ## Sobre las credenciales de red
 

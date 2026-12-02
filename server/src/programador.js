@@ -3,6 +3,7 @@ import { leerAjuste } from './db.js'
 import { hoyLocal } from './fechas.js'
 import { verificar as verificarDominios } from './dominios.js'
 import { verificarCertificados } from './certificados.js'
+import { verificarSecretos } from './secretos.js'
 
 const PASO_MS = 10 * 60 * 1000
 
@@ -16,7 +17,8 @@ const horaLocal = () =>
 export async function verificarTodo({ enviar = true, motivo = 'automatico' } = {}) {
   const dominios = await verificarDominios({ enviar, motivo })
   const certificados = await verificarCertificados({ enviar, motivo })
-  return { dominios, certificados }
+  const secretos = await verificarSecretos({ enviar, motivo })
+  return { dominios, certificados, secretos }
 }
 
 // Un loop propio en vez de cron dentro del contenedor: no hay que instalar
@@ -42,6 +44,7 @@ export function programar() {
 
   console.log(
     `[vencimientos] chequeo diario a partir de las ${String(config.hora).padStart(2, '0')}:00 ` +
-    `(${config.zona}) — ${config.dominios.length} dominio(s) y ${config.certificados.length} certificado(s)`
+    `(${config.zona}) — ${config.dominios.length} dominio(s), ` +
+    `${config.certificados.length} certificado(s) y ${config.secretos.length} secreto(s)`
   )
 }

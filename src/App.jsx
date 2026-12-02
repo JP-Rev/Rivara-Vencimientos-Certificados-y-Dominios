@@ -81,11 +81,13 @@ export default function App() {
   if (error && !datos) return <p className="rv-nota rv-nota--error dm-suelta">{error}</p>
   if (!datos) return <p className="dm-suelta">Cargando…</p>
 
-  const { dominios, certificados = [], config, chequeo, usuario } = datos
+  const { dominios, certificados = [], secretos = [], config, chequeo, usuario } = datos
   const problemas = [
     ...dominios.filter((d) => PREOCUPA.has(d.severidad)).map((d) => ({ que: d.dominio, plazo: d.plazo })),
     ...certificados.filter((c) => PREOCUPA.has(c.severidad))
       .map((c) => ({ que: `certificado de ${c.etiqueta}`, plazo: c.severidad === 'ilegible' ? 'no se pudo leer' : c.plazo })),
+    ...secretos.filter((x) => PREOCUPA.has(x.severidad))
+      .map((x) => ({ que: `secreto de ${x.etiqueta}`, plazo: x.plazo })),
   ]
   const chequeoFallando = dominios.filter((d) => d.fallos > 0)
 
@@ -111,7 +113,7 @@ export default function App() {
           <img src={logo} alt="Rivara" />
           <span className="dm-marca-texto">
             <strong>Vencimientos</strong>
-            <small>Dominios .ar y certificados de ARCA</small>
+            <small>Dominios .ar, certificados y secretos</small>
           </span>
         </span>
 
@@ -181,18 +183,19 @@ export default function App() {
         <span className="dm-hero-texto">
           <strong>
             {dominios.length} {dominios.length === 1 ? 'dominio' : 'dominios'}
-            {certificados.length > 0 && ` y ${certificados.length} certificado${certificados.length === 1 ? '' : 's'}`}
+            {certificados.length > 0 && `, ${certificados.length} certificado${certificados.length === 1 ? '' : 's'}`}
+            {secretos.length > 0 && ` y ${secretos.length} secreto${secretos.length === 1 ? '' : 's'}`}
             {' '}bajo control
           </strong>
           <small>
             Las fechas se releen de la fuente en cada chequeo —el WHOIS de NIC y el
-            propio archivo .crt—, así que no hay ninguna anotada a mano que pueda
-            quedar vieja.
+            propio archivo .crt—, así que no quedan viejas.
+            {secretos.length > 0 && ' La excepción son los secretos de Entra: esa fecha se declara en el .env y hay que mantenerla a mano.'}
           </small>
         </span>
         <span className="dm-hero-cifras">
           <span>
-            <strong className="rv-num">{masProximo([...dominios, ...certificados])}</strong>
+            <strong className="rv-num">{masProximo([...dominios, ...certificados, ...secretos])}</strong>
             <small>Próximo vencimiento</small>
           </span>
           <span>
@@ -218,6 +221,16 @@ export default function App() {
               {certificados.map((c) => (
                 <Certificado cert={c} key={c.clave} esAdmin={usuario.esAdmin} />
               ))}
+            </>
+          )}
+
+          {secretos.length > 0 && (
+            <>
+              <div className="dm-titulo">
+                <h2>Secretos de aplicación</h2>
+                <span className="rv-meta">Entra ID</span>
+              </div>
+              {secretos.map((x) => <Secreto secreto={x} key={x.clave} />)}
             </>
           )}
         </main>
@@ -376,6 +389,40 @@ function Dominio({ dominio: d, esAdmin, graciaDias }) {
           <pre>{d.whoisCrudo}</pre>
         </details>
       )}
+    </Fila>
+  )
+}
+
+// Un secreto de Entra es el unico vencimiento que la herramienta no verifica:
+// la fecha se declara en el .env. La fila lo dice en vez de disimularlo, porque
+// un dato declarado no vale lo mismo que uno leido de su fuente.
+function Secreto({ secreto: x }) {
+  const aviso = x.severidad === 'vencido'
+    ? <>Entra ya no emite token con este secreto: la integración <strong>está cortada</strong>.</>
+    : null
+
+  return (
+    <Fila
+      severidad={x.severidad}
+      icono="llave"
+      nombre={x.etiqueta}
+      vence={x.vence}
+      plazo={x.plazo}
+      etiquetaEstado={x.etiquetaEstado}
+      aviso={aviso}
+    >
+      <p className="rv-nota rv-nota--info dm-nota-fila">
+        <strong>Fecha declarada, no verificada.</strong> Sale de la variable{' '}
+        <code>SECRETOS</code> del <code>.env</code>, no de Entra. Al rotar el secreto hay
+        que actualizarla acá y en el <code>.env</code> de la app que lo usa, o esta fecha
+        va a mentir.
+      </p>
+      <dl className="dm-datos">
+        <div>
+          <dt>Dónde se renueva</dt>
+          <dd>Entra ID → Registros de aplicaciones → Certificados y secretos</dd>
+        </div>
+      </dl>
     </Fila>
   )
 }

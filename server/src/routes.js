@@ -3,6 +3,7 @@ import { config, configPublica } from './config.js'
 import { requireAuth, requireAdmin } from './auth.js'
 import { estado, ultimosAvisos } from './dominios.js'
 import { estadoCertificados } from './certificados.js'
+import { estadoSecretos } from './secretos.js'
 import { verificarTodo } from './programador.js'
 import { mailDePrueba } from './mailer.js'
 
@@ -18,6 +19,7 @@ api.get('/estado', (req, res) => {
   const datos = estado()
   const publica = configPublica()
   const certificados = estadoCertificados()
+  const secretos = estadoSecretos()
 
   res.json({
     usuario: { nombre: req.usuario.nombre, email: req.usuario.email, esAdmin: admin },
@@ -35,6 +37,7 @@ api.get('/estado', (req, res) => {
       ...c, ruta: null, sujeto: null, emisor: null,
       ultimoError: c.ultimoError ? 'sin detalle' : null,
     })),
+    secretos,
   })
 })
 
@@ -46,7 +49,7 @@ api.post('/verificar', async (_req, res) => {
   try {
     const r = await verificarTodo({ motivo: 'manual' })
     if (r.dominios?.yaCorriendo) return res.status(409).json({ error: 'Ya hay un chequeo en curso.' })
-    res.json({ ok: true, ...estado(), certificados: estadoCertificados() })
+    res.json({ ok: true, ...estado(), certificados: estadoCertificados(), secretos: estadoSecretos() })
   } catch (e) {
     res.status(500).json({ error: e.message })
   }

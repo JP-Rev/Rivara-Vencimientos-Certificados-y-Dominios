@@ -16,6 +16,7 @@ import { config, configPublica } from './config.js'
 import { migrate } from './db.js'
 import { estado } from './dominios.js'
 import { estadoCertificados, leerCertificado, listarRed } from './certificados.js'
+import { estadoSecretos } from './secretos.js'
 import { verificarTodo } from './programador.js'
 import { mailDePrueba } from './mailer.js'
 import { consultarWhois, parsearWhois } from './whoisAr.js'
@@ -57,13 +58,18 @@ async function main() {
 
   if (tiene('--estado')) {
     console.log(JSON.stringify(
-      { config: configPublica(), ...estado(), certificados: estadoCertificados() }, null, 2
+      { config: configPublica(), ...estado(), certificados: estadoCertificados(), secretos: estadoSecretos() },
+      null, 2
     ))
     return
   }
 
   const seco = tiene('--dry-run')
-  const { dominios, certificados } = await verificarTodo({ enviar: !seco, motivo: 'manual' })
+  const { dominios, certificados, secretos } = await verificarTodo({ enviar: !seco, motivo: 'manual' })
+
+  for (const x of secretos.resultados ?? []) {
+    console.log(`secreto ${x.etiqueta}: vence ${x.vence} — ${x.aviso ? `aviso ${x.aviso.tipo}` : 'sin aviso'}`)
+  }
 
   for (const c of certificados.resultados ?? []) {
     if (!c.ok) { console.log(`cert ${c.etiqueta}: ERROR ${c.error}`); continue }

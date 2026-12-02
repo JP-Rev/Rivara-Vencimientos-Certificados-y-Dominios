@@ -108,3 +108,23 @@ test('el mail de umbral explica que no hay periodo de gracia', () => {
   )
   assert.match(texto, /no tiene período de gracia/)
 })
+
+// ---- Secretos de Entra ------------------------------------------------------
+
+test('el mail de un secreto dice que la fecha es declarada, no verificada', async () => {
+  const { armarMailSecreto } = await import('../src/secretos.js')
+
+  const a = armarMailSecreto(
+    { tipo: 'umbral', vence: '2027-05-14', dias: 30, umbral: 30 },
+    { etiqueta: 'Movimientos históricos' }
+  )
+  assert.match(a.asunto, /Movimientos históricos/)
+  assert.match(a.texto, /14\/05\/2027/)
+  // Lo importante: que no se lea como un dato verificado.
+  assert.match(a.texto, /declarada/)
+  assert.match(a.texto, /MS_SECRET_VENCE/)
+
+  const v = armarMailSecreto({ tipo: 'vencido', vence: '2026-11-01', dias: -30 }, { etiqueta: 'X' })
+  assert.match(v.asunto, /VENCIDO/)
+  assert.match(v.texto, /cortada/)
+})
