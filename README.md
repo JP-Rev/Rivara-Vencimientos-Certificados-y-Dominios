@@ -12,7 +12,7 @@ Dominios (vía WHOIS de NIC):
 - `praderanatural.com.ar`
 - `pedidosaxion.com.ar`
 
-Secretos de aplicación de **Entra ID** (fecha declarada en el `.env`):
+Secretos de aplicación de **Entra ID** (leídos de Microsoft Graph):
 
 - Movimientos históricos — el que da acceso al OneDrive de `rivaracampos@rivara.com.ar`
 
@@ -148,7 +148,8 @@ Todas en `.env` (ver `.env.example`). El `.env` **nunca** se commitea.
 | `CERTIFICADOS` | los tres de SoftCereal | `Etiqueta=ruta`, separados por `;`. Vacío desactiva esta parte. |
 | `CERTIFICADOS_UMBRALES` | `60,30,15,7,3,1,0` | Días restantes en los que avisa. |
 | `CERTIFICADOS_FALLOS_PARA_AVISAR` | `2` | Fallos de lectura seguidos antes de avisar que no llega al archivo. |
-| `SECRETOS` | — | Secretos de Entra: `Etiqueta=AAAA-MM-DD`, separados por `;`. **Fecha declarada, no verificada** (ver abajo). |
+| `SECRETOS` | — | Secretos de Entra: `Etiqueta=<appId>` (leído de Graph) o `Etiqueta=AAAA-MM-DD` (declarado), separados por `;`. |
+| `ENTRA_TENANT_ID` / `ENTRA_CLIENT_ID` / `ENTRA_CLIENT_SECRET` | — | Credencial para consultar Graph. Solo si hay algún `appId` en `SECRETOS`. |
 | `SECRETOS_UMBRALES` | `60,30,15,7,3,1,0` | Días restantes en los que avisa. |
 | `SMB_IP` | `192.168.0.20` | **Casi siempre necesaria**: el contenedor no resuelve nombres NetBIOS, así que `server` a secas no existe para él. |
 | `SMB_SERVIDOR` / `SMB_RECURSO` | `server` / `d` | El recurso compartido: `\\server\d`. Si hay `SMB_IP`, manda la IP. |
@@ -166,28 +167,36 @@ Los nombres en inglés que usan otras apps (`SMTP_PORT`, `SMTP_USER`,
 `SMTP_PASS`, `MAIL_FROM`, `MAIL_TO`) **también se leen**, así que un `.env`
 copiado de otro proyecto funciona sin renombrar nada.
 
-## La excepción: los secretos de Entra
+## Los secretos de Entra
 
-Todo lo demás se relee de su fuente en cada chequeo. Un secreto de aplicación
-de Entra, no: **su fecha se declara en el `.env`**.
+La fecha se lee de **Microsoft Graph** (`passwordCredentials[].endDateTime`),
+igual que la de un dominio se lee del WHOIS: no hay nada anotado a mano que
+pueda quedar viejo.
 
-No es una comodidad, es la menos mala de tres opciones. El dato solo lo tiene
-Entra, y las dos alternativas eran peores:
+Para eso hace falta una credencial en `ENTRA_*`. **Conviene una registración
+propia de esta app con `Application.Read.All`**, que es un permiso de solo
+lectura sobre los metadatos de las aplicaciones: no da acceso a archivos ni
+buzones de nadie. Lo otorga un administrador de Entra una vez.
 
-- **Leerlo por Microsoft Graph** exige que esta app tenga su propia
-  registración con `Application.Read.All` y consentimiento de administrador.
-  Es lo correcto a futuro y la pantalla está preparada para ello, pero depende
-  de un permiso que hay que pedir.
-- **Reusar las credenciales de la app que usa el secreto** (copiar su
-  `MS_CLIENT_ID` / `MS_CLIENT_SECRET`) le daría a esta app acceso al OneDrive,
-  que no necesita. Es exactamente lo contrario de haber centralizado el correo
-  en el relay.
+Reusar la credencial de la app que se vigila también funciona —ya tiene
+permiso para leerse a sí misma— pero le da a esta herramienta todo el alcance
+de esa app. En el caso de `movimiento-granos`, el OneDrive entero: demasiado
+para saber una fecha.
 
-Por eso el panel y los mails dicen, cada vez, que la fecha es **declarada y no
-verificada**. Y por eso al rotar un secreto hay que actualizarla en los dos
-lugares: en `SECRETOS` de esta app y en `MS_SECRET_VENCE` del `.env` de la app
-que lo usa. Si se actualiza solo uno, el aviso miente — y un aviso que miente
-enseña a ignorar los avisos.
+**Si hay varios secretos cargados** en la registración —lo normal durante una
+rotación, cuando conviven el viejo y el nuevo— se toma el que vence más tarde.
+Avisar por el viejo sería una falsa alarma justo después de haber hecho las
+cosas bien.
+
+**Si no se puede consultar Graph**, sale un mail: una credencial sin permiso o
+vencida deja a la herramienta ciega, y eso hay que saberlo.
+
+### La alternativa sin permisos
+
+Si no se consigue el permiso, se puede poner la fecha a mano
+(`Etiqueta=AAAA-MM-DD`). Funciona, pero **miente en cuanto alguien rota el
+secreto y no la actualiza**, así que el panel y los mails la marcan como
+*declarada y no verificada*. Un aviso que miente enseña a ignorar los avisos.
 
 ## Sobre las credenciales de red
 

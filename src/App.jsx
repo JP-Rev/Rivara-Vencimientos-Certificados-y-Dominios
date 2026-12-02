@@ -190,7 +190,7 @@ export default function App() {
           <small>
             Las fechas se releen de la fuente en cada chequeo —el WHOIS de NIC y el
             propio archivo .crt—, así que no quedan viejas.
-            {secretos.length > 0 && ' La excepción son los secretos de Entra: esa fecha se declara en el .env y hay que mantenerla a mano.'}
+            {secretos.some((x) => x.declarado) && ' La excepción es un secreto de Entra con la fecha declarada: esa hay que mantenerla a mano.'}
           </small>
         </span>
         <span className="dm-hero-cifras">
@@ -399,7 +399,9 @@ function Dominio({ dominio: d, esAdmin, graciaDias }) {
 function Secreto({ secreto: x }) {
   const aviso = x.severidad === 'vencido'
     ? <>Entra ya no emite token con este secreto: la integración <strong>está cortada</strong>.</>
-    : null
+    : x.severidad === 'ilegible'
+      ? <>No se pudo consultar Entra. Mientras tanto, nadie va a avisar si vence.</>
+      : null
 
   return (
     <Fila
@@ -411,14 +413,28 @@ function Secreto({ secreto: x }) {
       etiquetaEstado={x.etiquetaEstado}
       aviso={aviso}
     >
-      <p className="rv-nota rv-nota--info dm-nota-fila">
-        <strong>Fecha declarada, no verificada.</strong> Sale de la variable{' '}
-        <code>SECRETOS</code> del <code>.env</code>, no de Entra. Al rotar el secreto hay
-        que actualizarla acá y en el <code>.env</code> de la app que lo usa, o esta fecha
-        va a mentir.
-      </p>
+      {x.declarado && (
+        <p className="rv-nota rv-nota--info dm-nota-fila">
+          <strong>Fecha declarada, no verificada.</strong> Sale de la variable{' '}
+          <code>SECRETOS</code> del <code>.env</code>, no de Entra. Al rotar el secreto hay
+          que actualizarla a mano, o esta fecha va a mentir. Poniendo ahí el{' '}
+          <code>appId</code> en vez de la fecha, se lee de Entra y deja de envejecer.
+        </p>
+      )}
       <dl className="dm-datos">
-        <div>
+        {!x.declarado && (
+          <div>
+            <dt>Leído de Entra</dt>
+            <dd>{fechaHora(x.verificadoEn)}</dd>
+          </div>
+        )}
+        {x.nombreEntra && (
+          <div>
+            <dt>Registración</dt>
+            <dd>{x.nombreEntra}</dd>
+          </div>
+        )}
+        <div className="dm-datos-ancho">
           <dt>Dónde se renueva</dt>
           <dd>Entra ID → Registros de aplicaciones → Certificados y secretos</dd>
         </div>

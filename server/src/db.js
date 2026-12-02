@@ -103,7 +103,14 @@ export function migrate() {
       vence_avisado   TEXT,
       umbral_avisado  INTEGER,
       ultimo_aviso_en TEXT,
-      revisado_en     TEXT
+      revisado_en     TEXT,
+      -- Solo para los que se leen de Entra.
+      app_id          TEXT,
+      nombre_entra    TEXT,
+      fallos          INTEGER NOT NULL DEFAULT 0,
+      fallo_avisado   INTEGER NOT NULL DEFAULT 0,
+      ultimo_error    TEXT,
+      verificado_en   TEXT
     );
 
     -- Bitacora corta de lo que se mando, para poder responder "¿avisó?" sin
@@ -126,6 +133,17 @@ export function migrate() {
       valor TEXT NOT NULL
     );
   `)
+
+  // Aditiva: las bases creadas antes de que los secretos se leyeran de Entra
+  // no tienen estas columnas, y ALTER TABLE no admite IF NOT EXISTS.
+  const columnas = db.prepare('PRAGMA table_info(secretos)').all().map((c) => c.name)
+  for (const [nombre, tipo] of [
+    ['app_id', 'TEXT'], ['nombre_entra', 'TEXT'],
+    ['fallos', 'INTEGER NOT NULL DEFAULT 0'], ['fallo_avisado', 'INTEGER NOT NULL DEFAULT 0'],
+    ['ultimo_error', 'TEXT'], ['verificado_en', 'TEXT'],
+  ]) {
+    if (!columnas.includes(nombre)) db.exec(`ALTER TABLE secretos ADD COLUMN ${nombre} ${tipo}`)
+  }
 
   // Las filas nacen solas: la lista de dominios vive en el entorno, no en la
   // base, asi que agregar uno al .env alcanza.

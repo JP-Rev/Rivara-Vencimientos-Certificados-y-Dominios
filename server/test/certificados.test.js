@@ -128,3 +128,34 @@ test('el mail de un secreto dice que la fecha es declarada, no verificada', asyn
   assert.match(v.asunto, /VENCIDO/)
   assert.match(v.texto, /cortada/)
 })
+
+test('de varios secretos cargados toma el que vence mas tarde', async () => {
+  const { interpretar } = await import('../src/entra.js')
+
+  // Es la situacion normal durante una rotacion: conviven el viejo y el nuevo.
+  // Avisar por el viejo seria una falsa alarma justo despues de haber hecho
+  // las cosas bien.
+  const r = interpretar({
+    displayName: 'movimiento-granos',
+    passwordCredentials: [
+      { displayName: 'viejo', endDateTime: '2026-12-10T00:00:00Z' },
+      { displayName: 'servidor admin', endDateTime: '2028-11-29T19:07:21.081Z' },
+    ],
+  })
+  assert.equal(r.vence, '2028-11-29')
+  assert.equal(r.cuantos, 2)
+  assert.equal(r.nombre, 'movimiento-granos')
+})
+
+test('una registracion sin secretos falla con un motivo, no con una fecha vacia', async () => {
+  const { interpretar } = await import('../src/entra.js')
+  // Puede autenticarse con certificado en vez de secreto.
+  assert.throws(() => interpretar({ displayName: 'x', passwordCredentials: [] }), /ningún secreto/)
+})
+
+test('distingue un appId de una fecha declarada', async () => {
+  const { esAppId } = await import('../src/entra.js')
+  assert.equal(esAppId('a10747d5-1111-2222-3333-444455556666'), true)
+  assert.equal(esAppId('2028-11-29'), false)
+  assert.equal(esAppId(''), false)
+})

@@ -4,38 +4,48 @@ import { diasEntre, fechaLegible, hoyLocal, plazoTexto } from './fechas.js'
 import { decidirAvisoCert, ETIQUETA_CERT, severidadCert } from './avisosCertificados.js'
 import { maqueta } from './maqueta.js'
 import { enviarMail, mailConfigurado } from './mailer.js'
+import { esAppId, leerSecreto } from './entra.js'
 
-// Secretos de aplicacion de Entra ID. A diferencia de los dominios y los
-// certificados, la fecha NO se lee de ninguna fuente: se declara en el .env.
+// Secretos de aplicacion de Entra ID.
 //
-// Es a proposito y es la excepcion de toda la herramienta. El dato solo lo
-// tiene Entra, y leerlo por Microsoft Graph exigiria que esta app tuviera su
-// propia credencial con permiso sobre el directorio. La alternativa —copiar
-// aca el client secret de la app que lo usa— seria peor: le daria a esta app
-// el acceso al OneDrive, que no necesita.
+// Cada entrada de SECRETOS puede configurarse de dos maneras:
 //
-// Consecuencia, y por eso el panel y los mails lo dicen: si alguien rota el
-// secreto y no actualiza la variable, esta fecha miente. Un dato declarado no
-// es lo mismo que un dato verificado.
+//   Etiqueta=<appId>        se lee de Microsoft Graph en cada chequeo
+//   Etiqueta=AAAA-MM-DD     la fecha se declara a mano
+//
+// La primera es la que corresponde: la fecha sale de su fuente, igual que el
+// WHOIS de un dominio, y no envejece. La segunda existe para no depender de
+// que alguien en Entra otorgue el permiso, pero una fecha declarada miente en
+// cuanto se rota el secreto y nadie la actualiza — por eso el panel y los
+// mails la marcan como declarada y no verificada.
 
 // La logica de umbrales es la de los certificados: tampoco hay periodo de
 // gracia. El dia que vence, Entra deja de emitir token y la integracion se
 // corta.
 function vista(entrada, fila, hoy = hoyLocal()) {
-  const dias = diasEntre(hoy, entrada.vence)
-  const sev = severidadCert({ dias })
+  const leido = esAppId(entrada.valor)
+  // Lo leido de Graph vive en la base; lo declarado, en el .env.
+  const vence = leido ? (fila?.vence ?? null) : entrada.valor
+  const dias = vence ? diasEntre(hoy, vence) : null
+  const sev = severidadCert({ dias, legible: !leido || Boolean(vence) })
 
   return {
     clave: entrada.clave,
     etiqueta: entrada.etiqueta,
-    vence: entrada.vence,
-    venceLegible: fechaLegible(entrada.vence),
+    vence,
+    venceLegible: fechaLegible(vence),
     dias,
     plazo: plazoTexto(dias),
     severidad: sev,
     etiquetaEstado: ETIQUETA_CERT[sev],
-    // El front lo usa para marcar la fila: esta fecha no se verifico.
-    declarado: true,
+    // El front lo usa para marcar la fila cuando la fecha no se verifico.
+    declarado: !leido,
+    appId: leido ? entrada.valor : null,
+    nombreEntra: fila?.nombre_entra ?? null,
+    // Mas de uno es lo normal durante una rotacion.
+    verificadoEn: fila?.verificado_en ?? null,
+    fallos: fila?.fallos ?? 0,
+    ultimoError: fila?.ultimo_error ?? null,
     ultimoAvisoEn: fila?.ultimo_aviso_en ?? null,
   }
 }
@@ -76,10 +86,37 @@ export async function verificarSecretos({ enviar = true, motivo = 'automatico' }
   const resultados = []
 
   for (const entrada of config.secretos) {
-    const { clave, etiqueta, vence } = entrada
-    db.prepare('INSERT OR IGNORE INTO secretos (clave, etiqueta, vence) VALUES (?, ?, ?)')
-      .run(clave, etiqueta, vence)
+    const { clave, etiqueta } = entrada
+    db.prepare('INSERT OR IGNORE INTO secretos (clave, etiqueta) VALUES (?, ?)').run(clave, etiqueta)
     const fila = db.prepare('SELECT * FROM secretos WHERE clave = ?').get(clave)
+
+    let vence = entrada.valor
+    let nombreEntra = null
+
+    if (esAppId(entrada.valor)) {
+      try {
+        const leido = await leerSecreto(entrada.valor)
+        vence = leido.vence
+        nombreEntra = leido.nombre
+        if (enviar) {
+          db.prepare(
+            `UPDATE secretos SET app_id = ?, nombre_entra = ?, fallos = 0, ultimo_error = NULL,
+                    verificado_en = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+              WHERE clave = ?`
+          ).run(entrada.valor, leido.nombre, clave)
+        }
+      } catch (e) {
+        if (enviar) {
+          db.prepare(
+            `UPDATE secretos SET app_id = ?, fallos = fallos + 1, ultimo_error = ?,
+                    revisado_en = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+              WHERE clave = ?`
+          ).run(entrada.valor, e.message, clave)
+        }
+        resultados.push({ clave, etiqueta, ok: false, error: e.message })
+        continue
+      }
+    }
 
     const aviso = decidirAvisoCert({
       hoy,
@@ -102,13 +139,16 @@ export async function verificarSecretos({ enviar = true, motivo = 'automatico' }
       // mandar mail de "renovado", que no tendria con que comparar.
       db.prepare('UPDATE secretos SET vence_avisado = ? WHERE clave = ? AND vence_avisado IS NULL')
         .run(vence, clave)
-      if (aviso) await despachar(clave, etiqueta, aviso, hoy)
+      if (aviso) await despachar(clave, etiqueta, aviso, hoy, !esAppId(entrada.valor))
     }
 
-    resultados.push({ clave, etiqueta, vence, aviso })
+    resultados.push({ clave, etiqueta, ok: true, vence, aviso, nombreEntra })
   }
 
-  if (enviar) guardarAjuste('ultimo_chequeo_secretos', new Date().toISOString())
+  if (enviar) {
+    guardarAjuste('ultimo_chequeo_secretos', new Date().toISOString())
+    await avisarIlegibles()
+  }
 
   console.log(
     `[vencimientos] secretos ${motivo}${enviar ? '' : ' (dry-run)'}: ${resultados.length} revisado(s)`
@@ -116,8 +156,8 @@ export async function verificarSecretos({ enviar = true, motivo = 'automatico' }
   return { hoy, resultados }
 }
 
-async function despachar(clave, etiqueta, aviso, hoy) {
-  const { asunto, texto, html } = armarMailSecreto(aviso, { etiqueta })
+async function despachar(clave, etiqueta, aviso, hoy, declarado) {
+  const { asunto, texto, html } = armarMailSecreto(aviso, { etiqueta, declarado })
   const anotar = (enviado, detalle) => db.prepare(
     'INSERT INTO avisos (dominio, tipo, asunto, enviado, detalle) VALUES (?, ?, ?, ?, ?)'
   ).run(etiqueta, aviso.tipo, asunto, enviado, detalle)
@@ -138,6 +178,56 @@ async function despachar(clave, etiqueta, aviso, hoy) {
   }
 }
 
+// Que no se pueda consultar Entra es tan grave como un secreto por vencer:
+// mientras dure, nadie va a avisar cuando venza. Mismo criterio que con los
+// certificados que no se pueden leer.
+async function avisarIlegibles() {
+  const pendientes = db.prepare(
+    'SELECT clave, etiqueta, fallos, ultimo_error FROM secretos WHERE fallos >= ? AND fallo_avisado = 0'
+  ).all(config.certFallosParaAvisar)
+    .filter((p) => config.secretos.some((x) => x.clave === p.clave))
+
+  if (!pendientes.length) return
+
+  const asunto = pendientes.length === 1
+    ? `[Vencimientos Rivara] No se puede consultar el secreto de ${pendientes[0].etiqueta}`
+    : `[Vencimientos Rivara] No se pueden consultar ${pendientes.length} secretos en Entra`
+
+  const texto = [
+    'No se pudo leer de Entra el vencimiento de:',
+    '',
+    ...pendientes.map((p) => `  · ${p.etiqueta}: ${p.ultimo_error}`),
+    '',
+    'Mientras no se pueda consultar, nadie va a avisar si esos secretos vencen.',
+  ].join('\n')
+
+  const html = maqueta({
+    tono: 'alerta',
+    titulo: asunto.replace('[Vencimientos Rivara] ', ''),
+    intro: 'El chequeo no pudo consultar Microsoft Graph.',
+    datos: pendientes.map((p) => ({ etiqueta: p.etiqueta, valor: p.ultimo_error })),
+    nota: 'Mientras no se pueda consultar, nadie va a avisar si esos secretos vencen. Si el error habla de permisos, la credencial del .env perdió Application.Read.All; si habla de credenciales, puede haber vencido el secreto de la propia registración que usa esta app.',
+  })
+
+  const anotar = (enviado, detalle) => db.prepare(
+    'INSERT INTO avisos (dominio, tipo, asunto, enviado, detalle) VALUES (?, ?, ?, ?, ?)'
+  ).run('(secretos)', 'ilegible', asunto, enviado, detalle)
+  const marcar = db.prepare('UPDATE secretos SET fallo_avisado = 1 WHERE clave = ?')
+
+  if (!mailConfigurado()) {
+    anotar(0, 'SMTP sin configurar')
+    for (const p of pendientes) marcar.run(p.clave)
+    return
+  }
+  try {
+    await enviarMail({ asunto, texto, html })
+    anotar(1, null)
+    for (const p of pendientes) marcar.run(p.clave)
+  } catch (e) {
+    anotar(0, e.message)
+  }
+}
+
 // ---- Mail -----------------------------------------------------------------
 
 const DECLARADA =
@@ -152,8 +242,9 @@ const COMO_RENOVAR = [
   'lo usa, reiniciarla, y actualizar la fecha nueva en los dos .env.',
 ].join('\n')
 
-export function armarMailSecreto(aviso, { etiqueta }) {
+export function armarMailSecreto(aviso, { etiqueta, declarado = true }) {
   const vence = fechaLegible(aviso.vence)
+  const nota = declarado ? DECLARADA : undefined
 
   if (aviso.tipo === 'vencido') {
     return {
@@ -163,7 +254,7 @@ export function armarMailSecreto(aviso, { etiqueta }) {
         titulo: `El secreto de ${etiqueta} venció`,
         intro: 'Entra ya no emite token con ese secreto: la integración está cortada hasta que se reemplace.',
         dato: { etiqueta: 'Venció el', valor: vence, pie: `hace ${Math.abs(aviso.dias)} días` },
-        nota: DECLARADA,
+        nota,
       }),
       texto: [
         `El secreto de aplicación de ${etiqueta} venció el ${vence}.`,
@@ -172,8 +263,7 @@ export function armarMailSecreto(aviso, { etiqueta }) {
         'está cortada hasta que se reemplace.',
         '',
         COMO_RENOVAR,
-        '',
-        DECLARADA,
+        ...(declarado ? ['', DECLARADA] : []),
       ].join('\n'),
     }
   }
@@ -208,7 +298,7 @@ export function armarMailSecreto(aviso, { etiqueta }) {
       intro: 'Un secreto de aplicación no tiene prórroga: el día que vence, Entra deja de emitir token y la integración se corta.',
       dato: { etiqueta: 'Vence el', valor: vence, pie: plazoTexto(aviso.dias) },
       datos: [{ etiqueta: 'Días restantes', valor: String(aviso.dias) }],
-      nota: DECLARADA,
+      nota,
     }),
     texto: [
       `El secreto de aplicación de ${etiqueta} ${plazoTexto(aviso.dias)}.`,
@@ -220,8 +310,7 @@ export function armarMailSecreto(aviso, { etiqueta }) {
       'token y la integración se corta.',
       '',
       COMO_RENOVAR,
-      '',
-      DECLARADA,
+      ...(declarado ? ['', DECLARADA] : []),
     ].join('\n'),
   }
 }

@@ -83,7 +83,19 @@ export const config = {
   // Es la unica fecha de toda la herramienta que no se relee de su fuente, y
   // por eso el panel y los mails la muestran marcada como declarada: si se
   // rota el secreto y nadie actualiza esta variable, la fecha miente.
-  secretos: entradas(process.env.SECRETOS ?? '', 'vence'),
+  // El valor de cada entrada puede ser una FECHA (declarada a mano) o el
+  // appId de la registracion en Entra (se lee de Microsoft Graph). Lo segundo
+  // es lo preferible: no envejece.
+  secretos: entradas(process.env.SECRETOS ?? '', 'valor'),
+
+  // Credencial con la que esta app le pregunta a Graph. Conviene una
+  // registracion propia de SOLO LECTURA (Application.Read.All): asi no tiene
+  // acceso a archivos de nadie, solo a los metadatos de las aplicaciones.
+  entra: {
+    tenantId: process.env.ENTRA_TENANT_ID || '',
+    clientId: process.env.ENTRA_CLIENT_ID || '',
+    clientSecret: process.env.ENTRA_CLIENT_SECRET || '',
+  },
 
   secretosUmbrales: (() => {
     const crudos = lista(process.env.SECRETOS_UMBRALES || '60,30,15,7,3,1,0')
@@ -153,6 +165,7 @@ export const configPublica = () => ({
   umbrales: config.umbrales,
   certUmbrales: config.certUmbrales,
   secretosUmbrales: config.secretosUmbrales,
+  entraConfigurado: Boolean(config.entra.tenantId && config.entra.clientId && config.entra.clientSecret),
   smb: {
     // La contrasena no sale de aca nunca, ni enmascarada.
     origen: config.smb.servidor ? `\\\\${config.smb.servidor}\\${config.smb.recurso}` : null,
