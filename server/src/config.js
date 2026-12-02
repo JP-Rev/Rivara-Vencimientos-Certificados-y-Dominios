@@ -11,7 +11,7 @@ const numero = (valor, porDefecto) => {
 
 // Los dominios de Rivara vienen por defecto para que la app arranque util
 // incluso sin .env; igual se pueden cambiar por entorno sin tocar el codigo.
-const DOMINIOS_POR_DEFECTO = 'rivara.com.ar,latranqueraverde.com.ar,praderanatural.com.ar'
+const DOMINIOS_POR_DEFECTO = 'rivara.com.ar,latranqueraverde.com.ar,praderanatural.com.ar,pedidosaxion.com.ar'
 
 // Los tres certificados de SoftCereal, en el recurso \\server\d. Las rutas van
 // con barra normal aunque el recurso sea de Windows: smbclient las traduce.

@@ -10,6 +10,7 @@ Dominios (vía WHOIS de NIC):
 - `rivara.com.ar`
 - `latranqueraverde.com.ar`
 - `praderanatural.com.ar`
+- `pedidosaxion.com.ar`
 
 Certificados (`certificado.crt`, leídos del recurso de red `\\server\d`):
 
